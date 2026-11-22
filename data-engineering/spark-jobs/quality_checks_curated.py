@@ -1,11 +1,8 @@
-"""Etape 4 - Controle qualite du curated + publication.
+"""Etape 4 - Controle qualite du jeu Gold.
 
-Si TOUS les controles passent :
-  - rapport ecrit dans curated/_meta/quality/<run_id>.json
-  - pointeur curated/_meta/latest_success.json mis a jour (c'est le SEUL
-    fichier que FastAPI/Streamlit utilisent pour savoir quoi afficher)
-Sinon : rapport ecrit, pointeur inchange (le Dashboard garde le dernier
-jeu de donnees valide), et le job echoue (code retour 1) -> le DAG s'arrete.
+Cette etape valide le jeu Curated et ecrit un rapport qualite par execution.
+Elle NE publie PAS latest_success.json : la publication intervient uniquement
+apres le chargement reussi dans PostgreSQL erp_analytics.
 """
 import json
 import os
@@ -33,7 +30,7 @@ def main():
 
     def check(name, ok, detail):
         checks.append({"name": name, "passed": bool(ok), "detail": detail})
-        print(f"[{'OK ' if ok else 'KO '}] {name} : {detail}")
+        print(f"[{'OK ' if ok else 'KO'}] {name} : {detail}")
 
     try:
         staging = spark.read.parquet(staging_path)
@@ -69,36 +66,28 @@ def main():
         check("taux_de_rejet", reject_pct <= max_reject_pct,
               f"{reject_pct:.2f}% rejete (seuil {max_reject_pct:g}%)")
 
-        staging_companies = {r[0] for r in staging.select("_company_id").distinct().collect()}
+        staging_companies = {int(r[0]) for r in staging.select("_company_id").distinct().collect()}
         curated_by_company = {
             int(r[0]): int(r[1])
             for r in curated.groupBy("_company_id").count().collect()
         }
         lost = sorted(staging_companies - set(curated_by_company))
         check("aucune_entreprise_perdue", not lost, f"entreprises perdues : {lost}")
-        report["companies"] = curated_by_company
+        report["companies"] = {str(k): v for k, v in curated_by_company.items()}
 
         passed = all(c["passed"] for c in checks)
         report["passed"] = passed
         report["checks"] = checks
-        write_text(spark, f"{meta_root}/quality/{run_id}.json",
-                   json.dumps(report, ensure_ascii=False, default=str))
+        write_text(
+            spark,
+            f"{meta_root}/quality/{run_id}.json",
+            json.dumps(report, ensure_ascii=False, default=str),
+        )
 
         if passed:
-            write_text(
-                spark,
-                f"{meta_root}/latest_success.json",
-                json.dumps({
-                    "run_id": run_id,
-                    "dataset": dataset,
-                    "rows": n_curated,
-                    "companies": curated_by_company,
-                    "published_at": datetime.now(timezone.utc).isoformat(),
-                }),
-            )
-            print(f"\nQUALITE VALIDEE - jeu de donnees publie : {dataset}")
+            print(f"QUALITE VALIDEE - chargement PostgreSQL autorise : {dataset}")
         else:
-            print("\nQUALITE REFUSEE - le dernier jeu valide reste affiche.")
+            print("QUALITE REFUSEE - le chargement PostgreSQL est bloque.")
         return 0 if passed else 1
     finally:
         spark.stop()

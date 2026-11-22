@@ -352,3 +352,46 @@ Le module d'échange de données et de sauvegarde est documenté dans
 - Pour activer TLS PostgreSQL dans l'environnement Docker de test, suivre les instructions du guide et utiliser `docker-compose.tls.yml`.
 
 Important : conserver le fichier `.env` local existant lors de la mise à jour du projet. L'archive de livraison ne contient pas ce fichier sensible ; elle fournit uniquement `.env.example`.
+
+
+## Déploiement dans VMware Workstation (Rocky Linux + Docker Engine)
+
+Cette version est préparée pour exécuter Docker dans la VM Rocky Linux et
+accéder à l'application depuis Windows via le réseau VMware VMnet8.
+
+Valeurs initiales à vérifier dans `.env` :
+- `FRONTEND_PUBLIC_URL=http://192.168.244.130:3000`
+- `FRONTEND_URL=http://192.168.244.130:3000`
+- `STREAMLIT_PUBLIC_URL=http://192.168.244.130:8501`
+- `RAG_LLM_BASE_URL=http://192.168.244.1:11434/v1` si Ollama tourne sur Windows.
+
+La configuration frontend construit automatiquement l'URL de l'API à partir
+du nom d'hôte utilisé dans le navigateur ; il ne faut donc pas remplacer cette
+logique par `localhost` en dur. Les liens d'invitation Room Live et l'URL du
+dashboard sont maintenant configurables depuis `.env`.
+
+```bash
+# Dans la VM Rocky Linux, à la racine du projet
+ip -4 addr
+docker --version
+docker compose version
+docker compose config
+docker compose up -d --build
+docker compose ps
+```
+
+Depuis Windows, ouvrir `http://192.168.244.130:3000` (adapter l'adresse à
+l'IP actuelle de la VM). Les autres URL sont listées dans
+`DEMARRAGE_RAPIDE_VMWARE.txt`.
+
+Si Ollama tourne sur Windows, l'hôte Windows doit écouter sur l'interface
+VMnet8 et autoriser le port TCP 11434 depuis le réseau privé VMware seulement.
+Si Ollama tourne dans la VM, utiliser plutôt `http://host.docker.internal:11434/v1`
+ou l'adresse du service Ollama selon son mode d'installation.
+
+**Attention Room Live :** caméra, microphone et partage d'écran sont soumis
+aux règles de contexte sécurisé des navigateurs. Depuis Windows, l'URL HTTP
+avec IP privée peut empêcher ces fonctions. Il faut HTTPS avec un certificat
+approuvé, ou ouvrir l'application via `localhost` dans un navigateur exécuté
+directement dans la VM. Cette limite n'est pas corrigée par un simple changement
+d'adresse IP.

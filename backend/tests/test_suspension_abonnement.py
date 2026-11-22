@@ -98,8 +98,18 @@ class TestLoginEtSuspension(unittest.TestCase):
     def test_login_controle_l_abonnement_pour_les_deux_profils(self):
         source = inspect.getsource(auth.login)
         self.assertEqual(source.count("_refus_si_abonnement_suspendu("), 2)
-        # Le controle vient APRES la verification du mot de passe.
-        self.assertLess(source.index("bcrypt.checkpw"), source.index("_refus_si_abonnement_suspendu("))
+        # Chaque profil verifie le mot de passe avant le controle abonnement.
+        debut_externe = source.index('if type_compte == "externe":')
+        debut_interne = source.index("if ligne_utilisateur:", debut_externe)
+
+        verification_externe = source.index("verifier_et_migrer", debut_externe)
+        refus_externe = source.index("_refus_si_abonnement_suspendu(", debut_externe)
+
+        verification_interne = source.index("verifier_et_migrer", debut_interne)
+        refus_interne = source.index("_refus_si_abonnement_suspendu(", debut_interne)
+
+        self.assertLess(verification_externe, refus_externe)
+        self.assertLess(verification_interne, refus_interne)
 
 
 if __name__ == "__main__":

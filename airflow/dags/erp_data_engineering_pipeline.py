@@ -1,14 +1,7 @@
-"""Pipeline Data Engineering de l'ERP.
+"""Pipeline ERP : extraction -> Bronze -> Silver -> Gold -> qualite -> PostgreSQL -> publication.
 
-extract_raw -> transform_staging -> build_curated -> quality_gate
-
-- Chaque execution a un PIPELINE_RUN_ID unique : un run ne lit jamais les
-  donnees d'un run precedent.
-- Le Dashboard n'affiche que le jeu de donnees publie par `quality_gate`
-  (curated/_meta/latest_success.json). Si un controle echoue, rien n'est
-  publie et le dernier jeu valide reste affiche.
-- Declenchement : manuel, ou via l'API FastAPI (POST /api/pipeline/run) qui
-  peut fournir son propre identifiant : conf={"pipeline_run_id": "..."}.
+Le pointeur latest_success.json n'est publie qu'apres verification du chargement
+dans PostgreSQL erp_analytics. Un echec conserve le dernier run publie.
 """
 from datetime import datetime, timedelta
 
@@ -28,7 +21,6 @@ SPARK_JARS = ",".join(
     )
 )
 
-# Valide par les jobs (^[A-Za-z0-9_-]{8,64}$) : jamais interpole dans la commande shell.
 RUN_ID = "{{ dag_run.conf.get('pipeline_run_id') or ts_nodash }}"
 
 
@@ -42,13 +34,14 @@ def spark_submit(script: str) -> str:
     )
 
 
-def job(task_id: str, command: str, timeout_minutes: int) -> BashOperator:
+def job(task_id: str, command: str, timeout_minutes: int, retries: int = 1) -> BashOperator:
     return BashOperator(
         task_id=task_id,
         bash_command=command,
         env={"PIPELINE_RUN_ID": RUN_ID},
-        append_env=True,  # garde ERP_DB_*, MINIO_* definis sur le conteneur
+        append_env=True,
         execution_timeout=timedelta(minutes=timeout_minutes),
+        retries=retries,
     )
 
 
@@ -57,10 +50,10 @@ with DAG(
     start_date=datetime(2026, 10, 1),
     schedule=None,
     catchup=False,
-    max_active_runs=1,  # jamais deux pipelines en parallele
+    max_active_runs=1,
     dagrun_timeout=timedelta(hours=1),
     default_args={"retries": 1, "retry_delay": timedelta(minutes=1)},
-    tags=["ERP", "Data Engineering", "Spark", "MinIO"],
+    tags=["ERP", "Data Engineering", "Spark", "MinIO", "PostgreSQL"],
     doc_md=__doc__,
 ) as dag:
 
@@ -71,21 +64,36 @@ with DAG(
     )
 
     transform_staging = job(
-        "transform_staging", spark_submit("transform_commandes.py"), timeout_minutes=20
+        "transform_staging",
+        spark_submit("transform_commandes.py"),
+        timeout_minutes=20,
     )
 
     build_curated = job(
-        "build_curated", spark_submit("build_curated_commandes.py"), timeout_minutes=20
+        "build_curated",
+        spark_submit("build_curated_commandes.py"),
+        timeout_minutes=20,
     )
 
-    # Aucune retentative : un controle qualite refuse ne doit pas etre rejoue.
-    quality_gate = BashOperator(
-        task_id="quality_gate",
-        bash_command=spark_submit("quality_checks_curated.py"),
-        env={"PIPELINE_RUN_ID": RUN_ID},
-        append_env=True,
-        execution_timeout=timedelta(minutes=15),
+    quality_gate = job(
+        "quality_gate",
+        spark_submit("quality_checks_curated.py"),
+        timeout_minutes=15,
+        retries=0,
+    )
+
+    load_postgres = job(
+        "load_postgres",
+        spark_submit("load_curated_to_warehouse.py"),
+        timeout_minutes=30,
+    )
+
+    publish_success = job(
+        "publish_success",
+        f"python {JOBS}/publish_pipeline_success.py",
+        timeout_minutes=10,
         retries=0,
     )
 
     extract_raw >> transform_staging >> build_curated >> quality_gate
+    quality_gate >> load_postgres >> publish_success

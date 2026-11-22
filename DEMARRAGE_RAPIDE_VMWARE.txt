@@ -1,28 +1,50 @@
-VERSION ERP — OCR / DICTÉE / REFORMULATION / MOBILE
+DEMARRAGE RAPIDE — VMware Workstation + Rocky Linux + Docker Engine
 
-1. Décompresser le projet.
-2. Conserver le fichier .env livré avec cette archive ; ne pas le remplacer par .env.example.
-3. Ouvrir un terminal à la racine du projet.
-4. Vérifier la configuration : docker compose config
-5. Construire et démarrer : docker compose up -d --build
-6. Vérifier les services : docker compose ps
-7. Ouvrir l'application : http://localhost:3000
+Configuration initiale correspondant à l'environnement connu :
+- IP de la VM Rocky Linux : 192.168.244.130
+- IP de l'hôte Windows sur VMware VMnet8 : 192.168.244.1
+- Docker Engine et Docker Compose sont exécutés dans Rocky Linux.
+- Ollama / qwen2.5:3b est supposé tourner sur Windows hôte.
 
-Le backend Docker installe Tesseract et les langues fra/ara/eng.
-Le modèle IA attendu est Ollama avec qwen2.5:3b.
-Pour le cas où Docker tourne dans VMware et Ollama sur Windows hôte,
-lire docs/DEPLOIEMENT_VMWARE_OCR_DICTEE.md avant le démarrage.
+1. Dans Rocky Linux, aller dans le dossier du projet.
+2. Vérifier / adapter les IP dans le fichier .env :
+   FRONTEND_PUBLIC_URL=http://192.168.244.130:3000
+   FRONTEND_URL=http://192.168.244.130:3000
+   STREAMLIT_PUBLIC_URL=http://192.168.244.130:8501
+   RAG_LLM_BASE_URL=http://192.168.244.1:11434/v1
+3. Vérifier l'adresse actuelle de la VM : ip -4 addr
+   Vérifier l'adresse VMnet8 de Windows : ipconfig
+   Si les IP ont changé, mettre à jour les valeurs ci-dessus.
+4. Vérifier la configuration Docker : docker compose config
+5. Démarrer : docker compose up -d --build
+6. Contrôler : docker compose ps
+7. Accéder depuis Windows (sur le même réseau VMware) :
+   ERP :       http://192.168.244.130:3000
+   API :       http://192.168.244.130:8000/docs
+   Analytics : http://192.168.244.130:8501
+   Airflow :   http://192.168.244.130:8080
+   MinIO :     http://192.168.244.130:9001
+   Mailpit :   http://192.168.244.130:8025
+   Metabase :  http://192.168.244.130:3001
 
-Tests réalisés lors de la préparation :
-- Backend IDP + reformulation : 41 tests réussis.
-- Frontend Node : 42 tests réussis.
-- Syntaxe Python : 134 fichiers vérifiés.
-- Fichiers Compose : YAML valide.
+Ollama sur Windows :
+- Le service doit écouter sur une interface accessible depuis VMnet8
+  (OLLAMA_HOST=0.0.0.0:11434).
+- Autoriser TCP 11434 dans le pare-feu Windows uniquement depuis le réseau
+  privé VMware. Ne pas exposer Ollama à Internet.
+- Vérifier depuis la VM : curl http://192.168.244.1:11434/api/tags
 
-Le build Vite de production n'a pas pu être confirmé dans l'environnement
-de préparation car les dépendances npm n'étaient pas installées.
-Exécuter npm ci puis npm run build dans frontend sur la machine de développement.
+IMPORTANT — caméra, microphone et partage d'écran Room Live :
+Les navigateurs exigent une origine sécurisée (HTTPS ou localhost) pour
+certaines API multimédias. L'accès à l'ERP depuis Windows par l'IP HTTP
+192.168.244.130 peut donc bloquer caméra / microphone / partage d'écran.
+La configuration réseau VMware ne suffit pas à lever cette restriction :
+il faudra utiliser HTTPS avec un certificat approuvé par le navigateur,
+ou ouvrir l'application sur localhost dans le navigateur exécuté dans la VM.
 
-Le répertoire .git n'est pas inclus : l'archive source reçue contenait un état
-de rebase Git en cours. Les fichiers source et configurations sont conservés.
-Le fichier .env est conservé sans modification ; ne jamais le pousser sur GitHub.
+Sécurité :
+- Ne jamais publier le fichier .env (il contient des secrets).
+- Les adresses 192.168.244.130 et 192.168.244.1 sont des valeurs de départ :
+  vérifier les adresses réelles après chaque changement du réseau VMware.
+- Les ports publiés par Compose doivent rester accessibles uniquement sur
+  le réseau privé de confiance ; ne pas exposer PostgreSQL/MinIO/Ollama à Internet.

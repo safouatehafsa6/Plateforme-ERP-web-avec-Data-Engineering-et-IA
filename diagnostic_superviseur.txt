@@ -1,0 +1,438 @@
+﻿
+========================================================================
+DIAGNOSTIC ERP — REVUE TECHNIQUE SUPERVISEUR
+========================================================================
+Date : 2026-11-16 13:23:08
+Dossier : C:\Users\hp\Desktop\Plateforme-ERP-web-avec-Data-Engineering-et-IA
+
+--- Git — branche et état ---
+## main...origin/main
+?? frontend/src/styles/global.css.conflit-backup
+?? frontend/src/styles/global_COMMIT.css
+?? frontend/src/styles/global_HEAD.css
+?? scripts/
+
+--- Git — dernier commit ---
+f8c0064 Documents intelligents :int├®gration dans Achats
+
+--- Docker — version ---
+Docker version 29.5.2, build 79eb04c
+Docker Compose version v5.1.4
+
+--- Docker — services ---
+docker : time="2026-11-16T13:23:10Z" level=warning 
+msg="C:\\Users\\hp\\Desktop\\Plateforme-ERP-web-avec-Data-Engineering-et-IA\\docker-compose.yml: the 
+attribute `version` is obsolete, it will be ignored, please remove it to avoid potential confusion"
+Au caractère C:\Users\hp\Desktop\Plateforme-ERP-web-avec-Data-Engineering-et-IA\scripts\diagnostic_super
+viseur.ps1:34 : 33
++ Run-Check "Docker — services" { docker compose ps }
++                                 ~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (time="2026-11-1...tial confusion":String) [], RemoteExcept 
+   ion
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+time="2026-11-16T13:23:10Z" level=warning msg="C:\\Users\\hp\\Desktop\\Plateforme-ERP-web-avec-Data-Engi
+neering-et-IA\\docker-compose.override.yml: the attribute `version` is obsolete, it will be ignored, 
+please remove it to avoid potential confusion"
+failed to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine; check if the path is 
+correct and if the daemon is running: open //./pipe/dockerDesktopLinuxEngine: The system cannot find 
+the file specified.
+
+--- Docker — validation de configuration (sortie locale uniquement) ---
+docker : time="2026-11-16T13:23:11Z" level=warning 
+msg="C:\\Users\\hp\\Desktop\\Plateforme-ERP-web-avec-Data-Engineering-et-IA\\docker-compose.yml: the 
+attribute `version` is obsolete, it will be ignored, please remove it to avoid potential confusion"
+Au caractère C:\Users\hp\Desktop\Plateforme-ERP-web-avec-Data-Engineering-et-IA\scripts\diagnostic_super
+viseur.ps1:35 : 79
++ ... n (sortie locale uniquement)" { docker compose config --quiet; if ($L ...
++                                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (time="2026-11-1...tial confusion":String) [], RemoteExcept 
+   ion
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+time="2026-11-16T13:23:11Z" level=warning msg="C:\\Users\\hp\\Desktop\\Plateforme-ERP-web-avec-Data-Engi
+neering-et-IA\\docker-compose.override.yml: the attribute `version` is obsolete, it will be ignored, 
+please remove it to avoid potential confusion"
+Configuration Docker valide.
+
+--- Python ---
+Python 3.11.9
+
+--- Node / npm ---
+v24.19.0
+11.17.0
+
+========================================================================
+PRESENCE DES COMPOSANTS
+========================================================================
+IDP extraction                         PRESENT
+IDP structuration                      PRESENT
+IDP contrôles                          PRESENT
+IDP stockage                           PRESENT
+IDP intégration Achats                 PRESENT
+Route IDP                              PRESENT
+Assistant IA                           PRESENT
+Interprétation commandes vocales       PRESENT
+Authentification                       PRESENT
+Configuration Docker                   PRESENT
+
+========================================================================
+CONTROLES BACKEND
+========================================================================
+
+--- Compilation Python (compileall) ---
+Compilation OK.
+
+--- Tests pytest (si installés) ---
+
+=================================== ERRORS ====================================
+____________ ERROR collecting app/scripts/seed_entreprise_test.py _____________
+ImportError while importing test module 'C:\Users\hp\Desktop\Plateforme-ERP-web-avec-Data-Engineering-et-IA\backend\app\scripts\seed_entreprise_test.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+..\..\..\AppData\Local\Programs\Python\Python311\Lib\importlib\__init__.py:126: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+app\scripts\seed_entreprise_test.py:39: in <module>
+    import bcrypt
+E   ModuleNotFoundError: No module named 'bcrypt'
+________________ ERROR collecting tests/test_alertes_lot5c.py _________________
+ImportError while importing test module 'C:\Users\hp\Desktop\Plateforme-ERP-web-avec-Data-Engineering-et-IA\backend\tests\test_alertes_lot5c.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+..\..\..\AppData\Local\Programs\Python\Python311\Lib\importlib\__init__.py:126: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\test_alertes_lot5c.py:11: in <module>
+    from app.security import sessions as sessions_mod
+app\security\sessions.py:14: in <module>
+    import jwt
+E   ModuleNotFoundError: No module named 'jwt'
+_______________ ERROR collecting tests/test_appareils_lot5b.py ________________
+ImportError while importing test module 'C:\Users\hp\Desktop\Plateforme-ERP-web-avec-Data-Engineering-et-IA\backend\tests\test_appareils_lot5b.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+..\..\..\AppData\Local\Programs\Python\Python311\Lib\importlib\__init__.py:126: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\test_appareils_lot5b.py:13: in <module>
+    from fastapi import FastAPI
+E   ModuleNotFoundError: No module named 'fastapi'
+_______________ ERROR collecting tests/test_assistant_intent.py _______________
+ImportError while importing test module 'C:\Users\hp\Desktop\Plateforme-ERP-web-avec-Data-Engineering-et-IA\backend\tests\test_assistant_intent.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+..\..\..\AppData\Local\Programs\Python\Python311\Lib\importlib\__init__.py:126: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\test_assistant_intent.py:3: in <module>
+    from app.routers.assistant import _fallback_understanding, _intent
+app\routers\assistant.py:2: in <module>
+    from fastapi import APIRouter, Depends, HTTPException
+E   ModuleNotFoundError: No module named 'fastapi'
+___________ ERROR collecting tests/test_boutons_flottants_logic.py ____________
+ImportError while importing test module 'C:\Users\hp\Desktop\Plateforme-ERP-web-avec-Data-Engineering-et-IA\backend\tests\test_boutons_flottants_logic.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+..\..\..\AppData\Local\Programs\Python\Python311\Lib\importlib\__init__.py:126: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\test_boutons_flottants_logic.py:4: in <module>
+    from pydantic import ValidationError
+E   ModuleNotFoundError: No module named 'pydantic'
+________________ ERROR collecting tests/test_client_payload.py ________________
+ImportError while importing test module 'C:\Users\hp\Desktop\Plateforme-ERP-web-avec-Data-Engineering-et-IA\backend\tests\test_client_payload.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+..\..\..\AppData\Local\Programs\Python\Python311\Lib\importlib\__init__.py:126: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\test_client_payload.py:3: in <module>
+    from pydantic import ValidationError
+E   ModuleNotFoundError: No module named 'pydantic'
+________________ ERROR collecting tests/test_fiabilite_lot4.py ________________
+ImportError while importing test module 'C:\Users\hp\Desktop\Plateforme-ERP-web-avec-Data-Engineering-et-IA\backend\tests\test_fiabilite_lot4.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+..\..\..\AppData\Local\Programs\Python\Python311\Lib\importlib\__init__.py:126: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\test_fiabilite_lot4.py:13: in <module>
+    from pydantic import ValidationError
+E   ModuleNotFoundError: No module named 'pydantic'
+__________________ ERROR collecting tests/test_idp_routes.py __________________
+ImportError while importing test module 'C:\Users\hp\Desktop\Plateforme-ERP-web-avec-Data-Engineering-et-IA\backend\tests\test_idp_routes.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+..\..\..\AppData\Local\Programs\Python\Python311\Lib\importlib\__init__.py:126: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\test_idp_routes.py:16: in <module>
+    from pydantic import ValidationError
+E   ModuleNotFoundError: No module named 'pydantic'
+______________ ERROR collecting tests/test_idp_structuration.py _______________
+ImportError while importing test module 'C:\Users\hp\Desktop\Plateforme-ERP-web-avec-Data-Engineering-et-IA\backend\tests\test_idp_structuration.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+..\..\..\AppData\Local\Programs\Python\Python311\Lib\importlib\__init__.py:126: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\test_idp_structuration.py:12: in <module>
+    import httpx
+E   ModuleNotFoundError: No module named 'httpx'
+______________ ERROR collecting tests/test_inscription_jeton.py _______________
+ImportError while importing test module 'C:\Users\hp\Desktop\Plateforme-ERP-web-avec-Data-Engineering-et-IA\backend\tests\test_inscription_jeton.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+..\..\..\AppData\Local\Programs\Python\Python311\Lib\importlib\__init__.py:126: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\test_inscription_jeton.py:10: in <module>
+    import jwt
+E   ModuleNotFoundError: No module named 'jwt'
+__________________ ERROR collecting tests/test_llm_client.py __________________
+ImportError while importing test module 'C:\Users\hp\Desktop\Plateforme-ERP-web-avec-Data-Engineering-et-IA\backend\tests\test_llm_client.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+..\..\..\AppData\Local\Programs\Python\Python311\Lib\importlib\__init__.py:126: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\test_llm_client.py:5: in <module>
+    import httpx
+E   ModuleNotFoundError: No module named 'httpx'
+_____________ ERROR collecting tests/test_onboarding_securite.py ______________
+ImportError while importing test module 'C:\Users\hp\Desktop\Plateforme-ERP-web-avec-Data-Engineering-et-IA\backend\tests\test_onboarding_securite.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+..\..\..\AppData\Local\Programs\Python\Python311\Lib\importlib\__init__.py:126: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\test_onboarding_securite.py:9: in <module>
+    from fastapi import FastAPI
+E   ModuleNotFoundError: No module named 'fastapi'
+________________ ERROR collecting tests/test_outils_routes.py _________________
+ImportError while importing test module 'C:\Users\hp\Desktop\Plateforme-ERP-web-avec-Data-Engineering-et-IA\backend\tests\test_outils_routes.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+..\..\..\AppData\Local\Programs\Python\Python311\Lib\importlib\__init__.py:126: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\test_outils_routes.py:7: in <module>
+    from app.routers import outils
+app\routers\outils.py:7: in <module>
+    from fastapi import APIRouter, Depends, HTTPException, Query
+E   ModuleNotFoundError: No module named 'fastapi'
+_________________ ERROR collecting tests/test_pdf_facture.py __________________
+ImportError while importing test module 'C:\Users\hp\Desktop\Plateforme-ERP-web-avec-Data-Engineering-et-IA\backend\tests\test_pdf_facture.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+..\..\..\AppData\Local\Programs\Python\Python311\Lib\importlib\__init__.py:126: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\test_pdf_facture.py:12: in <module>
+    from pypdf import PdfReader
+E   ModuleNotFoundError: No module named 'pypdf'
+_______________ ERROR collecting tests/test_prospect_payload.py _______________
+ImportError while importing test module 'C:\Users\hp\Desktop\Plateforme-ERP-web-avec-Data-Engineering-et-IA\backend\tests\test_prospect_payload.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+..\..\..\AppData\Local\Programs\Python\Python311\Lib\importlib\__init__.py:126: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\test_prospect_payload.py:4: in <module>
+    from pydantic import ValidationError
+E   ModuleNotFoundError: No module named 'pydantic'
+_________ ERROR collecting tests/test_room_live_invitations_resume.py _________
+ImportError while importing test module 'C:\Users\hp\Desktop\Plateforme-ERP-web-avec-Data-Engineering-et-IA\backend\tests\test_room_live_invitations_resume.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+..\..\..\AppData\Local\Programs\Python\Python311\Lib\importlib\__init__.py:126: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\test_room_live_invitations_resume.py:25: in <module>
+    from fastapi import FastAPI
+E   ModuleNotFoundError: No module named 'fastapi'
+___________ ERROR collecting tests/test_room_live_recordings_api.py ___________
+ImportError while importing test module 'C:\Users\hp\Desktop\Plateforme-ERP-web-avec-Data-Engineering-et-IA\backend\tests\test_room_live_recordings_api.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+..\..\..\AppData\Local\Programs\Python\Python311\Lib\importlib\__init__.py:126: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\test_room_live_recordings_api.py:36: in <module>
+    from fastapi import FastAPI
+E   ModuleNotFoundError: No module named 'fastapi'
+______________ ERROR collecting tests/test_sessions_isolation.py ______________
+ImportError while importing test module 'C:\Users\hp\Desktop\Plateforme-ERP-web-avec-Data-Engineering-et-IA\backend\tests\test_sessions_isolation.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+..\..\..\AppData\Local\Programs\Python\Python311\Lib\importlib\__init__.py:126: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\test_sessions_isolation.py:11: in <module>
+    from app.routers import sessions
+app\routers\sessions.py:1: in <module>
+    from fastapi import APIRouter, Depends, HTTPException, Request
+E   ModuleNotFoundError: No module named 'fastapi'
+____________ ERROR collecting tests/test_suspension_abonnement.py _____________
+ImportError while importing test module 'C:\Users\hp\Desktop\Plateforme-ERP-web-avec-Data-Engineering-et-IA\backend\tests\test_suspension_abonnement.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+..\..\..\AppData\Local\Programs\Python\Python311\Lib\importlib\__init__.py:126: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\test_suspension_abonnement.py:10: in <module>
+    from fastapi import FastAPI
+E   ModuleNotFoundError: No module named 'fastapi'
+_______________ ERROR collecting tests/test_tentatives_lot5a.py _______________
+ImportError while importing test module 'C:\Users\hp\Desktop\Plateforme-ERP-web-avec-Data-Engineering-et-IA\backend\tests\test_tentatives_lot5a.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+..\..\..\AppData\Local\Programs\Python\Python311\Lib\importlib\__init__.py:126: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\test_tentatives_lot5a.py:11: in <module>
+    from app.routers import auth
+app\routers\auth.py:2: in <module>
+    import bcrypt
+E   ModuleNotFoundError: No module named 'bcrypt'
+_______ ERROR collecting tests/test_utilisateurs_externes_isolation.py ________
+ImportError while importing test module 'C:\Users\hp\Desktop\Plateforme-ERP-web-avec-Data-Engineering-et-IA\backend\tests\test_utilisateurs_externes_isolation.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+..\..\..\AppData\Local\Programs\Python\Python311\Lib\importlib\__init__.py:126: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\test_utilisateurs_externes_isolation.py:8: in <module>
+    from app.routers import utilisateurs_externes as ue
+app\routers\utilisateurs_externes.py:14: in <module>
+    import bcrypt
+E   ModuleNotFoundError: No module named 'bcrypt'
+============================== warnings summary ===============================
+..\..\..\AppData\Local\Programs\Python\Python311\Lib\site-packages\anyio\pytest_plugin.py:14
+  C:\Users\hp\AppData\Local\Programs\Python\Python311\Lib\site-packages\anyio\pytest_plugin.py:14: PytestRemovedIn10Warning: _pytest.python.CallSpec2 has been renamed to CallSpec.
+  The CallSpec2 alias will be removed in pytest 10.
+  Update imports to use CallSpec instead.
+  See https://docs.pytest.org/en/stable/deprecations.html#callspec2-renamed
+    from _pytest.python import CallSpec2
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+ERROR app/scripts/seed_entreprise_test.py
+ERROR tests/test_alertes_lot5c.py
+ERROR tests/test_appareils_lot5b.py
+ERROR tests/test_assistant_intent.py
+ERROR tests/test_boutons_flottants_logic.py
+ERROR tests/test_client_payload.py
+ERROR tests/test_fiabilite_lot4.py
+ERROR tests/test_idp_routes.py
+ERROR tests/test_idp_structuration.py
+ERROR tests/test_inscription_jeton.py
+ERROR tests/test_llm_client.py
+ERROR tests/test_onboarding_securite.py
+ERROR tests/test_outils_routes.py
+ERROR tests/test_pdf_facture.py
+ERROR tests/test_prospect_payload.py
+ERROR tests/test_room_live_invitations_resume.py
+ERROR tests/test_room_live_recordings_api.py
+ERROR tests/test_sessions_isolation.py
+ERROR tests/test_suspension_abonnement.py
+ERROR tests/test_tentatives_lot5a.py
+ERROR tests/test_utilisateurs_externes_isolation.py
+!!!!!!!!!!!!!!!!!! Interrupted: 21 errors during collection !!!!!!!!!!!!!!!!!!!
+1 warning, 21 errors in 1.60s
+pytest absent, tests en échec ou dépendances manquantes — examiner la sortie.
+
+========================================================================
+CONTROLES FRONTEND
+========================================================================
+
+--- Build Vite ---
+
+> erp-frontend@0.1.0 build
+> vite build
+
+[36mvite v5.4.21 [32mbuilding for production...[36m[39m
+transforming...
+[32mÔ£ô[39m 1948 modules transformed.
+rendering chunks...
+computing gzip size...
+[2mdist/[22m[32mindex.html                                            [39m[1m[2m  0.41 kB[22m[1m[22m[2m Ôöé gzip:   0.28 kB[22m
+[2mdist/[22m[32massets/inter-vietnamese-400-normal-DMkecbls.woff2     [39m[1m[2m  4.97 kB[22m[1m[22m
+[2mdist/[22m[32massets/inter-vietnamese-600-normal-Cc8MFFhd.woff2     [39m[1m[2m  5.10 kB[22m[1m[22m
+[2mdist/[22m[32massets/inter-vietnamese-500-normal-DOriooB6.woff2     [39m[1m[2m  5.11 kB[22m[1m[22m
+[2mdist/[22m[32massets/inter-greek-ext-400-normal-DGGRlc-M.woff2      [39m[1m[2m  5.26 kB[22m[1m[22m
+[2mdist/[22m[32massets/inter-greek-ext-500-normal-C4iEst2y.woff2      [39m[1m[2m  5.43 kB[22m[1m[22m
+[2mdist/[22m[32massets/inter-greek-ext-600-normal-DRtmH8MT.woff2      [39m[1m[2m  5.43 kB[22m[1m[22m
+[2mdist/[22m[32massets/fraunces-vietnamese-600-normal-BjlAJixd.woff2  [39m[1m[2m  6.28 kB[22m[1m[22m
+[2mdist/[22m[32massets/inter-vietnamese-400-normal-Bbgyi5SW.woff      [39m[1m[2m  6.50 kB[22m[1m[22m
+[2mdist/[22m[32massets/inter-vietnamese-500-normal-mJboJaSs.woff      [39m[1m[2m  6.60 kB[22m[1m[22m
+[2mdist/[22m[32massets/inter-vietnamese-600-normal-BuLX-rYi.woff      [39m[1m[2m  6.64 kB[22m[1m[22m
+[2mdist/[22m[32massets/fraunces-vietnamese-500-italic-C9H4s5GK.woff2  [39m[1m[2m  6.87 kB[22m[1m[22m
+[2mdist/[22m[32massets/inter-greek-ext-400-normal-KugGGMne.woff       [39m[1m[2m  7.06 kB[22m[1m[22m
+[2mdist/[22m[32massets/inter-greek-ext-500-normal-2j5mBUwD.woff       [39m[1m[2m  7.19 kB[22m[1m[22m
+[2mdist/[22m[32massets/inter-greek-ext-600-normal-B8X0CLgF.woff       [39m[1m[2m  7.21 kB[22m[1m[22m
+[2mdist/[22m[32massets/inter-cyrillic-400-normal-obahsSVq.woff2       [39m[1m[2m  7.71 kB[22m[1m[22m
+[2mdist/[22m[32massets/inter-greek-400-normal-B4URO6DV.woff2          [39m[1m[2m  7.78 kB[22m[1m[22m
+[2mdist/[22m[32massets/inter-cyrillic-500-normal-BasfLYem.woff2       [39m[1m[2m  7.90 kB[22m[1m[22m
+[2mdist/[22m[32massets/inter-greek-500-normal-BIZE56-Y.woff2          [39m[1m[2m  7.92 kB[22m[1m[22m
+[2mdist/[22m[32massets/fraunces-vietnamese-600-normal-DlAl5EAR.woff   [39m[1m[2m  7.93 kB[22m[1m[22m
+[2mdist/[22m[32massets/inter-greek-600-normal-plRanbMR.woff2          [39m[1m[2m  7.94 kB[22m[1m[22m
+[2mdist/[22m[32massets/inter-cyrillic-600-normal-CWCymEST.woff2       [39m[1m[2m  7.97 kB[22m[1m[22m
+[2mdist/[22m[32massets/fraunces-vietnamese-500-italic-Iu4UOzuF.woff   [39m[1m[2m  8.79 kB[22m[1m[22m
+[2mdist/[22m[32massets/inter-cyrillic-400-normal-HOLc17fK.woff        [39m[1m[2m  9.78 kB[22m[1m[22m
+[2mdist/[22m[32massets/inter-greek-400-normal-q2sYcFCs.woff           [39m[1m[2m  9.92 kB[22m[1m[22m
+[2mdist/[22m[32massets/inter-cyrillic-600-normal-4D_pXhcN.woff        [39m[1m[2m  9.94 kB[22m[1m[22m
+[2mdist/[22m[32massets/inter-cyrillic-500-normal-CxZf_p3X.woff        [39m[1m[2m  9.94 kB[22m[1m[22m
+[2mdist/[22m[32massets/inter-greek-500-normal-Xzm54t5V.woff           [39m[1m[2m  9.98 kB[22m[1m[22m
+[2mdist/[22m[32massets/inter-greek-600-normal-BZpKdvQh.woff           [39m[1m[2m 10.03 kB[22m[1m[22m
+[2mdist/[22m[32massets/inter-cyrillic-ext-400-normal-BQZuk6qB.woff2   [39m[1m[2m 10.23 kB[22m[1m[22m
+[2mdist/[22m[32massets/inter-cyrillic-ext-500-normal-B0yAr1jD.woff2   [39m[1m[2m 10.43 kB[22m[1m[22m
+[2mdist/[22m[32massets/inter-cyrillic-ext-600-normal-Dfes3d0z.woff2   [39m[1m[2m 10.48 kB[22m[1m[22m
+[2mdist/[22m[32massets/inter-cyrillic-ext-400-normal-DQukG94-.woff    [39m[1m[2m 13.34 kB[22m[1m[22m
+[2mdist/[22m[32massets/inter-cyrillic-ext-500-normal-BmqWE9Dz.woff    [39m[1m[2m 13.45 kB[22m[1m[22m
+[2mdist/[22m[32massets/inter-cyrillic-ext-600-normal-Bcila6Z-.woff    [39m[1m[2m 13.46 kB[22m[1m[22m
+[2mdist/[22m[32massets/fraunces-latin-ext-600-normal-BtzmzP0X.woff2   [39m[1m[2m 17.34 kB[22m[1m[22m
+[2mdist/[22m[32massets/fraunces-latin-600-normal-BFCDtZfi.woff2       [39m[1m[2m 18.10 kB[22m[1m[22m
+[2mdist/[22m[32massets/fraunces-latin-ext-500-italic-D-eTYFHX.woff2   [39m[1m[2m 20.97 kB[22m[1m[22m
+[2mdist/[22m[32massets/fraunces-latin-ext-600-normal-B0Dy4lqi.woff    [39m[1m[2m 22.36 kB[22m[1m[22m
+[2mdist/[22m[32massets/fraunces-latin-600-normal-DL5QCzvS.woff        [39m[1m[2m 22.51 kB[22m[1m[22m
+[2mdist/[22m[32massets/fraunces-latin-500-italic-CjxnbVsv.woff2       [39m[1m[2m 22.89 kB[22m[1m[22m
+[2mdist/[22m[32massets/inter-latin-400-normal-C38fXH4l.woff2          [39m[1m[2m 23.66 kB[22m[1m[22m
+[2mdist/[22m[32massets/inter-latin-500-normal-Cerq10X2.woff2          [39m[1m[2m 24.27 kB[22m[1m[22m
+[2mdist/[22m[32massets/inter-latin-600-normal-LgqL8muc.woff2          [39m[1m[2m 24.45 kB[22m[1m[22m
+[2mdist/[22m[32massets/fraunces-latin-ext-500-italic-CzWJT2mH.woff    [39m[1m[2m 26.75 kB[22m[1m[22m
+[2mdist/[22m[32massets/fraunces-latin-500-italic-Bp1RWfBU.woff        [39m[1m[2m 28.10 kB[22m[1m[22m
+[2mdist/[22m[32massets/inter-latin-400-normal-CyCys3Eg.woff           [39m[1m[2m 30.70 kB[22m[1m[22m
+[2mdist/[22m[32massets/inter-latin-600-normal-CiBQ2DWP.woff           [39m[1m[2m 31.26 kB[22m[1m[22m
+[2mdist/[22m[32massets/inter-latin-500-normal-BL9OpVg8.woff           [39m[1m[2m 31.28 kB[22m[1m[22m
+[2mdist/[22m[32massets/inter-latin-ext-400-normal-C1nco2VV.woff2      [39m[1m[2m 35.00 kB[22m[1m[22m
+[2mdist/[22m[32massets/inter-latin-ext-500-normal-CV4jyFjo.woff2      [39m[1m[2m 36.02 kB[22m[1m[22m
+[2mdist/[22m[32massets/inter-latin-ext-600-normal-D2bJ5OIk.woff2      [39m[1m[2m 36.26 kB[22m[1m[22m
+[2mdist/[22m[32massets/inter-latin-ext-400-normal-77YHD8bZ.woff       [39m[1m[2m 47.56 kB[22m[1m[22m
+[2mdist/[22m[32massets/inter-latin-ext-500-normal-BxGbmqWO.woff       [39m[1m[2m 48.49 kB[22m[1m[22m
+[2mdist/[22m[32massets/inter-latin-ext-600-normal-CIVaiw4L.woff       [39m[1m[2m 48.67 kB[22m[1m[22m
+[2mdist/[22m[35massets/index-BwfgK_pP.css                             [39m[1m[2m100.12 kB[22m[1m[22m[2m Ôöé gzip:  17.77 kB[22m
+[2mdist/[22m[36massets/index-Dqh9DxwG.js                              [39m[1m[33m603.66 kB[39m[22m[2m Ôöé gzip: 170.75 kB[22m
+[32mÔ£ô built in 4.61s[39m
+node.exe : [33m
+Au caractère Ligne:1 : 1
++ & "C:\Program Files\nodejs/node.exe" "C:\Program Files\nodejs/node_mo ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([33m:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: 
+https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+
+========================================================================
+RECOMMANDATIONS DE SECURITE
+========================================================================
+- Ne pas lancer de migration ni de restauration pendant ce diagnostic.
+- Ne jamais utiliser docker compose down -v sur les données à conserver.
+- Ne pas partager .env, clés, mots de passe, tokens ou données réelles.
+- Tester les restaurations uniquement sur une base isolée.
+- Le résultat de ce script ne prouve pas à lui seul la conformité fonctionnelle ou sécurité.

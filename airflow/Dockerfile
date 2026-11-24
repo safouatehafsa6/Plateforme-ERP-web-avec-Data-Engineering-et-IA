@@ -24,6 +24,12 @@ RUN set -eux; \
  curl --fail --location --retry 10 --retry-all-errors --connect-timeout 30 --max-time 300 \
  -o /opt/spark/jars/postgresql-42.7.4.jar \
  https://jdbc.postgresql.org/download/postgresql-42.7.4.jar; \
+ curl --fail --location --retry 10 --retry-all-errors --connect-timeout 30 --max-time 300 \
+ -o /opt/spark/jars/delta-spark_2.12-3.2.1.jar \
+ https://repo.maven.apache.org/maven2/io/delta/delta-spark_2.12/3.2.1/delta-spark_2.12-3.2.1.jar; \
+ curl --fail --location --retry 10 --retry-all-errors --connect-timeout 30 --max-time 300 \
+ -o /opt/spark/jars/delta-storage-3.2.1.jar \
+ https://repo.maven.apache.org/maven2/io/delta/delta-storage/3.2.1/delta-storage-3.2.1.jar; \
  chown -R airflow:root /opt/spark
 ENV JAVA_HOME=/opt/java/openjdk
 ENV SPARK_HOME=/opt/spark

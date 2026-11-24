@@ -30,8 +30,9 @@ POINTER_KEY = "_meta/latest_success.json"
 RUN_ID_RE = re.compile(r"^[A-Za-z0-9_:+.\-]{8,100}$")
 ETAPES = [
     ("extract_raw", "Extraction des données"),
-    ("transform_staging", "Transformation en Parquet"),
-    ("build_curated", "Préparation des données finales"),
+    ("transform_staging", "Transformation Delta Lake (Silver)"),
+    ("build_curated", "Construction des tables Gold"),
+    ("build_kpis", "Indicateurs décisionnels (KPI)"),
     ("quality_gate", "Contrôle de qualité"),
 ]
 DUREE_JETON_MINUTES = 5

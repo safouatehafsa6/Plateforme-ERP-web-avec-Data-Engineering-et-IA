@@ -4,8 +4,9 @@ import { API_BASE_URL } from "../api/config";
 
 const ETAPES_INITIALES = [
   { id: "extract_raw", label: "Extraction des données", state: "none" },
-  { id: "transform_staging", label: "Transformation en Parquet", state: "none" },
-  { id: "build_curated", label: "Préparation des données finales", state: "none" },
+  { id: "transform_staging", label: "Transformation Delta Lake (Silver)", state: "none" },
+  { id: "build_curated", label: "Construction des tables Gold", state: "none" },
+  { id: "build_kpis", label: "Indicateurs décisionnels (KPI)", state: "none" },
   { id: "quality_gate", label: "Contrôle de qualité", state: "none" },
 ];
 

@@ -1,3 +1,10 @@
+# Data Engineering ERP — Lakehouse Delta Lake
+
+Voir `docs/PIPELINE_DATA_ENGINEERING.md` (version à jour : Delta Lake, 10 tables sources, 12 tables Gold dont 6 KPI/dimension temps, journal des runs et lineage).
+Les sections ci-dessous concernent l'ancienne version Parquet et sont conservées pour l'historique.
+
+---
+
 # Data Engineering ERP — version enrichie
 
 Cette version conserve les jobs existants de la version actuelle et ajoute

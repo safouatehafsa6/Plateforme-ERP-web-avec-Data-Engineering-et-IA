@@ -23,4 +23,6 @@ contexte-*.txt
 diagnostic-*.txt
 verifications_*.txt
 lot*.diff
+.env.neon
 .neon
+sauvegarde.sql

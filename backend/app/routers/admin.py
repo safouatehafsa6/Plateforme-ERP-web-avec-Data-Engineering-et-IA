@@ -2,6 +2,8 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 
 from app.db import pool_central
+from pydantic import BaseModel, Field
+from app.security import essai as essai_service
 from app.security.audit import journaliser
 from app.security.jwt_utils import exiger_super_admin
 
@@ -97,3 +99,59 @@ def _changer_statut_abonnement(abonnement_id: int, nouveau_statut: str, admin: d
         "message": f"Abonnement mis à jour : {nouveau_statut}.",
         "sessionsFermees": sessions_fermees,
     }
+
+
+# --- Gestion de la periode d'essai (Super Admin) ---------------------------------------
+
+class ProlongationEssai(BaseModel):
+    connexions: int = Field(0, ge=0, le=1000)
+    jours: int = Field(0, ge=0, le=365)
+
+
+class ConversionPayante(BaseModel):
+    plan: str
+
+
+def _appliquer_essai(entreprise_id, action, request, admin, operation, details=None):
+    try:
+        resultat = operation()
+    except (ValueError, LookupError) as e:
+        return JSONResponse(status_code=400, content={"message": str(e)})
+    journaliser(action, gravite="info", succes=True, type_compte="plateforme",
+                utilisateur_id=(admin or {}).get("id"), email=(admin or {}).get("email"),
+                entreprise_id=entreprise_id, request=request, details=details or {})
+    return resultat
+
+
+@router.get("/entreprises/{entreprise_id}/essai")
+def essai_entreprise(entreprise_id: int, limite: int = 100, _: dict = Depends(exiger_super_admin)):
+    """Etat du quota (consommation, expiration) + historique des connexions consommees."""
+    return {"essai": essai_service.lire_statut_essai(entreprise_id),
+            "historique": essai_service.historique_essai(entreprise_id, max(1, min(limite, 500)))}
+
+
+@router.post("/entreprises/{entreprise_id}/essai/prolonger")
+def prolonger_essai(entreprise_id: int, donnees: ProlongationEssai, request: Request,
+                    admin: dict = Depends(exiger_super_admin)):
+    r = _appliquer_essai(entreprise_id, "essai_prolonge", request, admin,
+                         lambda: essai_service.prolonger_essai(entreprise_id, donnees.connexions, donnees.jours),
+                         {"connexions": donnees.connexions, "jours": donnees.jours})
+    return r if isinstance(r, JSONResponse) else {"essai": r}
+
+
+@router.post("/entreprises/{entreprise_id}/essai/reinitialiser")
+def reinitialiser_essai(entreprise_id: int, request: Request, admin: dict = Depends(exiger_super_admin)):
+    r = _appliquer_essai(entreprise_id, "essai_reinitialise", request, admin,
+                         lambda: essai_service.reinitialiser_essai(entreprise_id))
+    return r if isinstance(r, JSONResponse) else {"essai": r}
+
+
+@router.post("/entreprises/{entreprise_id}/essai/convertir")
+def convertir_essai(entreprise_id: int, donnees: ConversionPayante, request: Request,
+                    admin: dict = Depends(exiger_super_admin)):
+    """Passage de l'essai a un abonnement payant : supprime quota et date limite."""
+    r = _appliquer_essai(entreprise_id, "essai_converti", request, admin,
+                         lambda: essai_service.convertir_en_payant(entreprise_id, donnees.plan),
+                         {"plan": donnees.plan})
+    return r
+

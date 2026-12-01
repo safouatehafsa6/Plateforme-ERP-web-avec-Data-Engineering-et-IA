@@ -155,6 +155,71 @@ _pools_entreprise = {}
 _verrou_pools = threading.Lock()
 
 
+# Identifiants PostgreSQL propres a chaque entreprise (isolation renforcee, voir
+# database/central/017_isolation_tenant.sql). Absents = compte partage historique.
+_identifiants_entreprise_cache = {}
+_AAD_IDENTIFIANTS = b"erp-tenant-db-v1"
+
+
+def chiffrer_secret_entreprise(mot_de_passe: str) -> str:
+    """Mot de passe du role d'une entreprise -> texte base64 chiffre (AES-256-GCM)."""
+    import base64
+    from app.security.crypto import chiffrer
+    return base64.b64encode(chiffrer(mot_de_passe.encode("utf-8"), _AAD_IDENTIFIANTS)).decode("ascii")
+
+
+def _dechiffrer_secret_entreprise(secret: str) -> str:
+    import base64
+    from app.security.crypto import dechiffrer
+    return dechiffrer(base64.b64decode(secret), _AAD_IDENTIFIANTS).decode("utf-8")
+
+
+def oublier_identifiants_entreprise(nom_base: str | None = None) -> None:
+    """Vide le cache (apres creation ou rotation d'un role) et ferme le pool concerne."""
+    with _verrou_pools:
+        cles = [nom_base] if nom_base else list(_identifiants_entreprise_cache)
+        for cle in cles:
+            _identifiants_entreprise_cache.pop(cle, None)
+            ancien = _pools_entreprise.pop(cle, None)
+            if ancien is not None and ancien._pool is not None:
+                try:
+                    ancien._pool.closeall()
+                except Exception:
+                    pass
+
+
+def identifiants_entreprise(nom_base: str) -> tuple[str, str]:
+    """(utilisateur, mot_de_passe) a utiliser pour se connecter a la base d'une entreprise.
+
+    - role dedie present en base centrale  -> ce role (mot de passe dechiffre) ;
+    - aucun role dedie (entreprise historique) -> compte partage DB_USER ;
+    - role dedie present mais indechiffrable -> ERREUR (jamais de repli silencieux sur le
+      compte partage : ce serait contourner l'isolation).
+    """
+    en_cache = _identifiants_entreprise_cache.get(nom_base)
+    if en_cache is not None:
+        return en_cache
+    conn = pool_central.getconn()
+    try:
+        with conn.cursor() as cur:
+            try:
+                cur.execute("SELECT db_role, db_secret FROM entreprise WHERE nom_base = %s", (nom_base,))
+                ligne = cur.fetchone()
+            except Exception:
+                conn.rollback()  # colonnes absentes : migration 017 pas encore appliquee
+                ligne = None
+    finally:
+        pool_central.putconn(conn)
+    if ligne and ligne[0] and ligne[1]:
+        resultat = (ligne[0], _dechiffrer_secret_entreprise(ligne[1]))
+    else:
+        resultat = (DB_USER, DB_PASSWORD)
+        if ligne is None:
+            return resultat  # entreprise inconnue : ne pas memoriser
+    _identifiants_entreprise_cache[nom_base] = resultat
+    return resultat
+
+
 def get_pool_entreprise(nom_base: str):
     existant = _pools_entreprise.get(nom_base)
     if existant is not None:
@@ -162,7 +227,8 @@ def get_pool_entreprise(nom_base: str):
     with _verrou_pools:
         existant = _pools_entreprise.get(nom_base)
         if existant is None:
-            existant = PoolParesseux(POOL_ENTREPRISE_MAX, host=DB_HOST, port=DB_PORT, user=DB_USER,
-                                     password=DB_PASSWORD, dbname=nom_base, **_options_tls())
+            utilisateur, mot_de_passe = identifiants_entreprise(nom_base)
+            existant = PoolParesseux(POOL_ENTREPRISE_MAX, host=DB_HOST, port=DB_PORT, user=utilisateur,
+                                     password=mot_de_passe, dbname=nom_base, **_options_tls())
             _pools_entreprise[nom_base] = existant
         return existant

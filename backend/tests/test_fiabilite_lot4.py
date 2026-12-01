@@ -121,7 +121,9 @@ class TestAuth(unittest.TestCase):
     def test_login_ne_bloque_plus_le_serveur(self):
         source = inspect.getsource(auth.login)
         self.assertNotIn("bcrypt.checkpw(", source)
-        self.assertEqual(len(__import__("re").findall(r"run_in_threadpool\(\s*bcrypt\.checkpw", source)), 4)  # 3 profils + faux hash
+        # 3 profils verifies hors boucle d'evenements (migration argon2 incluse) + 1 faux hash
+        self.assertEqual(len(__import__("re").findall(r"run_in_threadpool\(\s*verifier_et_migrer", source)), 3)
+        self.assertEqual(len(__import__("re").findall(r"run_in_threadpool\(\s*bcrypt\.checkpw", source)), 1)
 
     def test_captcha_jamais_affiche_par_defaut(self):
         with patch.dict(os.environ, {}), patch("builtins.print") as imprimer:
@@ -184,7 +186,8 @@ class TestProvisioningRejouable(unittest.TestCase):
         appels = []
         def enreg(nom):
             return lambda *a, **k: appels.append(nom)
-        with patch.object(provisioning, "creer_base_entreprise", enreg("base")), \
+        with patch.object(provisioning, "preparer_role_entreprise", return_value=None), \
+             patch.object(provisioning, "creer_base_entreprise", enreg("base")), \
              patch.object(provisioning, "_schema_existe", return_value=schema), \
              patch.object(provisioning, "_admin_existe", return_value=admin), \
              patch.object(provisioning, "initialiser_schema_entreprise", enreg("schema")), \

@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { Database, Download, FileUp, ShieldCheck, RefreshCw } from "lucide-react";
+import { Database, Download, ShieldCheck, RefreshCw } from "lucide-react";
 import { API_BASE_URL } from "../api/config";
+import ImportGuide from "../components/ImportGuide";
+import ExportLot from "../components/ExportLot";
+import { TABLES, FORMATS_EXPORT as FORMATS, colonnesDepuisTexte, libelleExport, resumeExport } from "../api/exportLogique";
 
-const TABLES = ["client","fournisseur","produit","commande","achat","bon_livraison","devis","facture","ligne_achat","ligne_bon_livraison","ligne_commande","ligne_devis","ligne_facture","mouvement_stock","paiement","departement"];
-const FORMATS = ["csv","xlsx","ods","json","xml","yaml","dbf","sqlite","rtf","odt","zip","tar","gz"];
 
 function authHeaders(extra={}) {
   return { Authorization: `Bearer ${localStorage.getItem("token")}`, ...extra };
@@ -15,7 +16,8 @@ export default function Transferts() {
   const [dateDebut,setDateDebut]=useState("");
   const [dateFin,setDateFin]=useState("");
   const [categorie,setCategorie]=useState("");
-  const [fichier,setFichier]=useState(null);
+  const [colonnes,setColonnes]=useState("");
+  const [recherche,setRecherche]=useState("");
   const [message,setMessage]=useState("");
   const [busy,setBusy]=useState(false);
   const [backup,setBackup]=useState(null);
@@ -29,23 +31,13 @@ export default function Transferts() {
       if(dateDebut) params.set("date_debut",dateDebut);
       if(dateFin) params.set("date_fin",dateFin);
       if(categorie) params.set("categorie",categorie);
+      if(colonnesDepuisTexte(colonnes).length) params.set("colonnes",colonnesDepuisTexte(colonnes).join(","));
+      if(recherche.trim()) params.set("recherche",recherche.trim());
       const res=await fetch(`${API_BASE_URL}/transferts/export/${encodeURIComponent(table)}?${params}`,{headers:authHeaders()});
       if(!res.ok) { const d=await res.json().catch(()=>({})); throw new Error(d.detail||`Erreur ${res.status}`); }
       const blob=await res.blob(); const url=URL.createObjectURL(blob);
       const a=document.createElement("a"); a.href=url; a.download=`${table}_export.${format}`; a.click(); URL.revokeObjectURL(url);
-      setMessage("Export généré et téléchargé.");
-    } catch(e) { setMessage(e.message); } finally { setBusy(false); }
-  }
-
-  async function importer() {
-    if(!fichier) { setMessage("Sélectionnez un fichier à importer."); return; }
-    setBusy(true); setMessage("");
-    try {
-      const body=new FormData(); body.append("fichier",fichier);
-      const res=await fetch(`${API_BASE_URL}/transferts/import/${encodeURIComponent(table)}`,{method:"POST",headers:authHeaders(),body});
-      const d=await res.json().catch(()=>({}));
-      if(!res.ok) throw new Error(d.detail||`Erreur ${res.status}`);
-      setMessage(`${d.message} ${d.lignes_importees} ligne(s) importée(s) dans ${d.table}.`);
+      setMessage(libelleExport(resumeExport(res.headers),format));
     } catch(e) { setMessage(e.message); } finally { setBusy(false); }
   }
 
@@ -104,19 +96,15 @@ export default function Transferts() {
           <label>Date de début<input type="date" value={dateDebut} onChange={e=>setDateDebut(e.target.value)}/></label>
           <label>Date de fin<input type="date" value={dateFin} onChange={e=>setDateFin(e.target.value)}/></label>
           <label>Catégorie / identifiant de catégorie<input value={categorie} onChange={e=>setCategorie(e.target.value)} placeholder="Facultatif"/></label>
+          <label>Colonnes à exporter<input value={colonnes} onChange={e=>setColonnes(e.target.value)} placeholder="Toutes (ex. nom,email,telephone)"/></label>
+          <label>Recherche dans les données<input value={recherche} onChange={e=>setRecherche(e.target.value)} placeholder="Facultatif" maxLength={100}/></label>
         </div>
         <button className="app-header__bouton app-header__bouton--primaire" disabled={busy} onClick={exporter}><Download size={16}/> Exporter</button>
       </section>
 
-      <section className="panel parametres-section">
-        <h2><FileUp size={19}/> Importation en masse</h2>
-        <p>Formats d'import actuellement acceptés : CSV, XLSX, JSON, XML, YAML, SQLite et DBF. Maximum 25 Mo et 10 000 lignes par import. L'import est exécuté dans une transaction.</p>
-        <div className="parametres-grid">
-          <label>Table de destination<select value={table} onChange={e=>setTable(e.target.value)}>{TABLES.map(t=><option key={t}>{t}</option>)}</select></label>
-          <label>Fichier à importer<input type="file" accept=".csv,.xlsx,.ods,.json,.xml,.yaml,.yml,.sqlite,.db,.dbf,.zip,.tar,.gz" onChange={e=>setFichier(e.target.files?.[0]||null)}/></label>
-        </div>
-        <button className="app-header__bouton app-header__bouton--primaire" disabled={busy} onClick={importer}><FileUp size={16}/> Importer les données</button>
-      </section>
+      <ExportLot />
+
+      <ImportGuide tables={TABLES} />
 
       <section className="panel parametres-section">
         <h2><ShieldCheck size={19}/> Sauvegardes chiffrées et restauration</h2>

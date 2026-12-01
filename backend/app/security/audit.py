@@ -12,7 +12,11 @@ from app.db import pool_central
 
 _log = logging.getLogger("audit")
 
-_CLES_DETAILS = {"motif", "raison", "nb", "cible_email", "cible_jti", "cible_type", "cible_id"}
+_CLES_DETAILS = {"motif", "raison", "nb", "cible_email", "cible_jti", "cible_type", "cible_id",
+                 # import de donnees : nom de table, format et COMPTEURS uniquement (jamais le contenu du fichier)
+                 "table", "format", "importees", "mises_a_jour", "ignorees", "rejetees", "anomalies",
+                 # gestion de l'essai par le Super Admin
+                 "connexions", "jours", "plan"}
 
 
 def _txt(valeur, taille):

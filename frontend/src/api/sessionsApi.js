@@ -38,6 +38,7 @@ export async function deconnecter() {
     /* ignoré : le jeton local est supprimé dans tous les cas */
   } finally {
     localStorage.removeItem("token");
+    localStorage.removeItem("contexte");
   }
 }
 

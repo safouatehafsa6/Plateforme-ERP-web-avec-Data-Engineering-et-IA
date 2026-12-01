@@ -32,6 +32,14 @@ _MIGRATIONS = (
     ("016_room_live.sql",
      "SELECT to_regclass('room_live_salle') IS NOT NULL AND to_regclass('room_live_enregistrement') IS NOT NULL "
      "AND to_regclass('room_live_enregistrement_journal') IS NOT NULL"),
+    ("017_isolation_tenant.sql",
+     "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'entreprise' AND column_name = 'db_role') "
+     "AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'entreprise' AND column_name = 'db_secret')"),
+
+    ("018_essai_expiration_historique.sql",
+     "SELECT to_regclass('essai_consommation') IS NOT NULL "
+     "AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'abonnement' AND column_name = 'essai_expire_le') "
+     "AND EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'consommer_connexion_essai' AND pronargs = 3)"),
 )
 
 

@@ -28,7 +28,9 @@ from app.services import idp_integration
 from app.services import idp_stockage as stockage
 from app.services import idp_structuration as structuration
 from app.services.idp_extraction import (
+    TAILLE_MAX_IMAGE_OCTETS,
     TAILLE_MAX_OCTETS,
+    est_image,
     DocumentIllisible,
     FichierTropVolumineux,
     FormatNonSupporte,
@@ -162,10 +164,14 @@ def deposer_document(
     utilisateur: dict = Depends(utilisateur_idp),
 ):
     # Lecture bornée : au plus limite+1 octets, jamais un gros fichier en mémoire.
-    contenu = fichier.file.read(TAILLE_MAX_OCTETS + 1)
-    if len(contenu) > TAILLE_MAX_OCTETS:
+    contenu = fichier.file.read(TAILLE_MAX_IMAGE_OCTETS + 1)   # la limite fine (20 Mo, 60 Mo pour les images) est appliquee par lire_document
+    if len(contenu) > TAILLE_MAX_IMAGE_OCTETS:
         raise HTTPException(
-            413, f"Fichier trop volumineux (maximum {TAILLE_MAX_OCTETS // (1024 * 1024)} Mo).")
+            413, f"Fichier trop volumineux (maximum {TAILLE_MAX_IMAGE_OCTETS // (1024 * 1024)} Mo).")
+    if len(contenu) > TAILLE_MAX_OCTETS and not est_image(contenu):
+        raise HTTPException(
+            413, f"Fichier trop volumineux (maximum {TAILLE_MAX_OCTETS // (1024 * 1024)} Mo ; "
+                 f"{TAILLE_MAX_IMAGE_OCTETS // (1024 * 1024)} Mo pour les images et scans).")
     if not contenu:
         raise HTTPException(422, "Le fichier est vide.")
     nom = fichier.filename or ""

@@ -11,6 +11,7 @@ from fastapi.security import HTTPBearer
 from pydantic import BaseModel, Field
 
 from app.security.crypto import hacher_mot_de_passe
+from app.security.essai import parametres_essai
 from app.db import pool_central
 from app.security.jwt_utils import exiger_super_admin, obtenir_utilisateur_courant
 from app.security.captcha import generer_captcha
@@ -544,7 +545,15 @@ def _activer_entreprise(entreprise_id: int, acteur_email: str | None = None):
     conn = pool_central.getconn()
     try:
         with conn.cursor() as cur:
-            cur.execute("UPDATE abonnement SET statut = 'actif', connexions_essai_max = CASE WHEN type_plan = 'essai' THEN 30 ELSE NULL END, connexions_essai_utilisees = 0 WHERE entreprise_id = %s", (entreprise_id,))
+            essai_max, essai_jours = parametres_essai()  # ESSAI_CONNEXIONS_MAX / ESSAI_DUREE_JOURS
+            cur.execute(
+                "UPDATE abonnement SET statut = 'actif', "
+                "connexions_essai_max = CASE WHEN type_plan = 'essai' THEN %s ELSE NULL END, "
+                "connexions_essai_utilisees = 0, "
+                "essai_expire_le = CASE WHEN type_plan = 'essai' AND %s > 0 "
+                "THEN NOW() + make_interval(days => %s) ELSE NULL END "
+                "WHERE entreprise_id = %s",
+                (essai_max, essai_jours, essai_jours, entreprise_id))
         conn.commit()
     finally:
         pool_central.putconn(conn)

@@ -6,13 +6,24 @@ import os
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.routers import auth, entreprises, admin, utilisateurs, roles, utilisateurs_externes, portail, verification, ventes, achats, fournisseurs, clients, stock, comptabilite, assistant, assistant_documents, pipeline, appareils, sessions, suggestions, notifications, support, public, calculs, room_live, room_live_recordings, prospects, idp, outils, boutons_flottants, transferts, securite
+from app.routers import auth, entreprises, admin, utilisateurs, roles, utilisateurs_externes, portail, verification, ventes, achats, fournisseurs, clients, stock, comptabilite, assistant, assistant_documents, pipeline, appareils, sessions, suggestions, notifications, support, public, calculs, room_live, room_live_recordings, prospects, idp, outils, boutons_flottants, transferts, securite, contexte
 from app.db import pool_central
 from app.security.appareils import AppareilRefuse, assurer_schema as assurer_schema_appareils
 from app.security.tentatives import assurer_schema as assurer_schema_tentatives
 from app.security.schema_central import assurer_schema_central
 from fastapi.responses import JSONResponse
-app = FastAPI(title="ERP Backend", version="0.1.0")
+def docs_actives() -> bool:
+    """Documentation interactive (/docs, /redoc, /openapi.json) : desactivee en production
+    (ERP_ENV=production) pour ne pas exposer la cartographie complete de l'API."""
+    return os.getenv("ERP_ENV", "dev").lower() != "production"
+
+
+app = FastAPI(
+    title="ERP Backend", version="0.1.0",
+    docs_url="/docs" if docs_actives() else None,
+    redoc_url="/redoc" if docs_actives() else None,
+    openapi_url="/openapi.json" if docs_actives() else None,
+)
 
 def _origines_cors() -> list[str]:
     """Origines autorisees a appeler l'API (variable CORS_ORIGINS, separees par
@@ -41,6 +52,7 @@ app.add_middleware(
     allow_origin_regex=os.getenv("CORS_ORIGIN_REGEX", _REGEX_RESEAU_LOCAL) or None,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["Content-Disposition", "X-Checksum-SHA256", "X-Lignes-Exportees"],
 )
 
 
@@ -49,6 +61,11 @@ async def entetes_securite(request, call_next):
     reponse = await call_next(request)
     reponse.headers.setdefault("X-Content-Type-Options", "nosniff")
     reponse.headers.setdefault("Referrer-Policy", "no-referrer")
+    reponse.headers.setdefault("X-Frame-Options", "DENY")  # anti-clickjacking
+    # Camera et micro restent autorises pour l'application elle-meme (Room Live), refuses aux tiers.
+    reponse.headers.setdefault("Permissions-Policy", "camera=(self), microphone=(self), geolocation=()")
+    if request.url.scheme == "https" or request.headers.get("x-forwarded-proto", "").lower() == "https":
+        reponse.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
     if request.url.path.startswith("/api/") and reponse.headers.get("content-type", "").startswith("application/json"):
         reponse.headers.setdefault("Cache-Control", "no-store")
     return reponse
@@ -84,6 +101,7 @@ app.include_router(idp.router)
 app.include_router(outils.router)
 app.include_router(transferts.router)
 app.include_router(securite.router)
+app.include_router(contexte.router)
 app.include_router(room_live.router)
 app.include_router(room_live_recordings.router)
 app.include_router(boutons_flottants.router)

@@ -2417,3 +2417,46 @@ a {
   .assistant-panel__voice button { flex-basis: 100%; justify-content: flex-start; }
   .assistant-panel__messages { padding: .6rem; }
 }
+
+/* Bandeau d'essai gratuit (Sidebar) */
+.bandeau-essai { display: flex; flex-direction: column; gap: 2px; margin: 12px; padding: 10px 12px; border-radius: 10px; font-size: 0.8rem; line-height: 1.35; background: rgba(46, 125, 50, 0.12); border: 1px solid rgba(46, 125, 50, 0.35); }
+.bandeau-essai--alerte { background: rgba(230, 126, 34, 0.14); border-color: rgba(230, 126, 34, 0.55); }
+
+/* Import guide */
+.import-guide__rapport { margin-top: 16px; display: flex; flex-direction: column; gap: 10px; }
+.import-guide__table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.import-guide__table th, .import-guide__table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid rgba(128, 128, 128, 0.25); }
+.import-guide__liste { max-height: 220px; overflow-y: auto; margin: 0; padding-left: 18px; font-size: 0.88rem; }
+.import-guide__alerte { display: flex; align-items: center; gap: 6px; color: #e67e22; margin: 6px 0; }
+.import-guide__ok { display: flex; align-items: center; gap: 6px; color: #2e7d32; margin: 6px 0; }
+
+/* Boutons secondaires dans le contenu des pages (fond clair ou sombre selon le theme) :
+   la variante de base est prevue pour l'en-tete sombre (texte blanc, sans fond) et devenait illisible ici. */
+.parametres-section .app-header__bouton--secondaire {
+  color: var(--text-dark);
+  border: 1px solid var(--brass);
+  background: transparent;
+  cursor: pointer;
+}
+.parametres-section .app-header__bouton--secondaire:hover:not(:disabled) { background: var(--brass); color: #fff; }
+.parametres-section .app-header__bouton:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* Sauvegarde selective : cases a cocher en grille compacte (une table par case, libelle a droite) */
+.export-lot__tables {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 0.4rem 1rem;
+  border: 0;
+  padding: 0;
+  margin: 0.6rem 0 1rem;
+}
+.export-lot__tables label { display: flex; flex-direction: row; align-items: center; gap: 0.5rem; font-weight: 500; cursor: pointer; }
+
+/* Un bouton desactive reste lisible (contour de marque visible), il est seulement attenue */
+.parametres-section .app-header__bouton--secondaire:disabled {
+  opacity: 0.6;
+  color: var(--text-dark);
+  border-color: var(--brass);
+  cursor: not-allowed;
+}
+

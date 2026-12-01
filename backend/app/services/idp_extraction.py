@@ -11,8 +11,8 @@ Principes de sécurité :
 - taille maximale du fichier, et protection contre les archives Office
   piégées (bombes de décompression) ;
 - XML lu avec defusedxml (refuse les entités externes : attaque XXE) ;
-- les formats Office anciens (.doc, .xls, .ppt) sont refusés avec un message
-  clair plutôt que mal lus.
+- .doc (via antiword) et .xls (via xlrd) anciens sont lus ; l'ancien .ppt est
+  refusé avec un message clair plutôt que mal lu.
 
 Les bibliothèques lourdes sont importées à la demande : ce module reste
 importable même si l'une d'elles manque, et l'erreur n'apparaît que pour le
@@ -28,6 +28,7 @@ import zipfile
 from dataclasses import dataclass, field
 
 TAILLE_MAX_OCTETS = 20 * 1024 * 1024            # 20 Mo par fichier
+TAILLE_MAX_IMAGE_OCTETS = 60 * 1024 * 1024      # scans TIFF/BMP non compresses (A4 a 300 dpi = environ 26 Mo) ; MAX_PIXELS_IMAGE borne la memoire
 TAILLE_MAX_DECOMPRESSEE = 200 * 1024 * 1024     # protection bombe zip
 NB_MAX_ENTREES_ZIP = 5000
 MAX_PAGES_OCR = 15
@@ -36,6 +37,11 @@ MAX_CARACTERES = 200_000
 MAX_PIXELS_IMAGE = 50_000_000
 SEUIL_TEXTE_PAR_PAGE = 40                       # en dessous : PDF considéré numérisé
 LANGUES_OCR = "fra+ara+eng"
+# Strategie en deux passes : le modele arabe degrade la lecture des chiffres (identifiants, montants) sur les
+# documents latins. On lit donc d'abord en langues latines ; l'arabe n'est ajoute que si la part de mots peu surs
+# depasse ce seuil (mesure : 0 % sur documents latins, 19-22 % sur factures bilingues FR/AR).
+SEUIL_MOTS_INCERTAINS = 0.10
+CONFIANCE_MOT_SURE = 60
 
 
 class DocumentIllisible(Exception):
@@ -76,6 +82,11 @@ _SIGNATURES_IMAGE = (
 _SIGNATURE_OLE = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"   # .doc / .xls / .ppt anciens
 
 
+def est_image(contenu: bytes) -> bool:
+    """Reconnait une image par sa signature (PNG, JPEG, GIF, TIFF, BMP, WebP) sans rien decoder."""
+    return (contenu[:4] == b"RIFF" and contenu[8:12] == b"WEBP") or any(contenu.startswith(sig) for sig in _SIGNATURES_IMAGE)
+
+
 def _extension(nom: str) -> str:
     return nom.lower().rsplit(".", 1)[-1] if "." in nom else ""
 
@@ -102,6 +113,18 @@ def _verifier_zip(contenu: bytes) -> zipfile.ZipFile:
     return archive
 
 
+def _detecter_ole(contenu: bytes) -> str:
+    """Anciens formats Office (conteneur OLE2) : distingue Word, Excel et PowerPoint par le nom de leurs flux."""
+    if "WordDocument".encode("utf-16-le") in contenu:
+        return "doc"
+    if "Workbook".encode("utf-16-le") in contenu or b"B\x00o\x00o\x00k\x00" in contenu:
+        return "xls"
+    raise FormatNonSupporte(
+        "Format Office ancien non pris en charge (PowerPoint .ppt ou autre). "
+        "Enregistrez le fichier en .docx, .xlsx ou .pptx."
+    )
+
+
 def detecter_format(contenu: bytes, nom_fichier: str = "") -> str:
     if not contenu:
         raise DocumentIllisible("Le fichier est vide.")
@@ -109,10 +132,9 @@ def detecter_format(contenu: bytes, nom_fichier: str = "") -> str:
     if contenu.startswith(b"%PDF"):
         return "pdf"
     if contenu.startswith(_SIGNATURE_OLE):
-        raise FormatNonSupporte(
-            "Les anciens formats Office (.doc, .xls, .ppt) ne sont pas pris en charge. "
-            "Enregistrez le fichier en .docx, .xlsx ou .pptx."
-        )
+        return _detecter_ole(contenu)
+    if contenu[:512].lstrip().startswith(b"{\\rtf"):
+        return "rtf"
     if contenu[:4] == b"RIFF" and contenu[8:12] == b"WEBP":
         return "image"
     if any(contenu.startswith(sig) for sig in _SIGNATURES_IMAGE):
@@ -133,7 +155,9 @@ def detecter_format(contenu: bytes, nom_fichier: str = "") -> str:
                 mimetype = ""
             if mimetype == "application/vnd.oasis.opendocument.spreadsheet" and "content.xml" in noms:
                 return "ods"
-        raise FormatNonSupporte("Archive non reconnue : formats acceptés : Word, Excel, PowerPoint et tableur ODS (.docx, .xlsx, .pptx, .ods).")
+            if mimetype == "application/vnd.oasis.opendocument.text" and "content.xml" in noms:
+                return "odt"
+        raise FormatNonSupporte("Archive non reconnue : formats acceptés : Word, Excel, PowerPoint, ODS et ODT (.docx, .xlsx, .pptx, .ods, .odt).")
 
     # Formats texte : l'extension sert d'indice, le contenu tranche.
     if b"\x00" in contenu[:2048] and not contenu.startswith((b"\xff\xfe", b"\xfe\xff")):
@@ -174,12 +198,38 @@ def _langues_ocr_disponibles(pytesseract) -> str:
     return "+".join(choisies) or "eng"
 
 
+def _angle_inclinaison(gris) -> float:
+    """Angle (degres, -10 a +10, pas de 0,5) qui aligne les lignes de texte a l'horizontale.
+
+    Methode du profil de projection : une fois redresse, le nombre de pixels d'encre par ligne alterne
+    fortement (lignes de texte / interlignes), donc la variance du profil est maximale. PIL seul, sur une vignette."""
+    from PIL import Image
+
+    mini = gris.resize((700, max(1, int(gris.height * 700 / max(gris.width, 1)))), Image.Resampling.BILINEAR)
+    encre = mini.point(lambda p: 255 if p < 140 else 0)
+    if encre.getbbox() is None:
+        return 0.0
+    meilleur, score_max = 0.0, -1.0
+    for dixiemes in range(-20, 21):
+        a = dixiemes * 0.5
+        r = encre.rotate(a, resample=Image.Resampling.NEAREST, fillcolor=0)
+        profil = list(r.resize((1, r.height), Image.Resampling.BOX).getdata())
+        moyenne = sum(profil) / len(profil)
+        variance = sum((p - moyenne) ** 2 for p in profil)
+        if variance > score_max * 1.0001:      # a egalite, on garde l'angle le plus proche de 0
+            meilleur, score_max = a, variance
+    return meilleur
+
+
 def _preparer_image_ocr(image):
     """Améliore le contraste et la résolution sans modifier le fichier original."""
     from PIL import Image, ImageOps, ImageFilter
 
     image = ImageOps.exif_transpose(image).convert("L")
     image = ImageOps.autocontrast(image)
+    angle = _angle_inclinaison(image)
+    if abs(angle) >= 0.5:
+        image = image.rotate(angle, expand=True, fillcolor=255, resample=Image.Resampling.BICUBIC)
     # Tesseract lit mieux les petits caractères lorsque la largeur est suffisante.
     if image.width < 1600:
         facteur = min(2.0, 1600 / max(image.width, 1))
@@ -191,11 +241,25 @@ def _preparer_image_ocr(image):
     return image
 
 
+def _part_mots_incertains(pytesseract, image, langues: str) -> float:
+    """Part (0 a 1) des mots dont la confiance OCR est faible ; 1.0 si aucun texte n'est lu."""
+    d = pytesseract.image_to_data(image, lang=langues, config="--oem 1 --psm 6", output_type=pytesseract.Output.DICT)
+    confiances = [float(c) for mot, c in zip(d["text"], d["conf"]) if len(mot.strip()) >= 2 and float(c) >= 0]
+    if not confiances:
+        return 1.0
+    return sum(1 for c in confiances if c < CONFIANCE_MOT_SURE) / len(confiances)
+
+
 def _ocr_image(image) -> str:
     import pytesseract
 
     preparee = _preparer_image_ocr(image)
     langues = _langues_ocr_disponibles(pytesseract)
+    liste = langues.split("+")
+    if "ara" in liste and len(liste) > 1:
+        latines = "+".join(l for l in liste if l != "ara")
+        if _part_mots_incertains(pytesseract, preparee, latines) <= SEUIL_MOTS_INCERTAINS:
+            langues = latines   # document latin : meilleure lecture des chiffres, plus rapide
     # Les modes 6 et 11 couvrent respectivement les blocs de texte et les
     # documents à mise en page libre. On conserve le résultat le plus fourni.
     resultats = []
@@ -531,19 +595,164 @@ def _lire_txt(contenu: bytes) -> DocumentLu:
     return DocumentLu(format="txt", texte=decoder_texte(contenu).strip())
 
 
+
+def _lire_xls(contenu: bytes) -> DocumentLu:
+    """Ancien classeur Excel (.xls) : lecture seule avec xlrd."""
+    import xlrd
+
+    try:
+        classeur = xlrd.open_workbook(file_contents=contenu, on_demand=True)
+    except Exception as exc:
+        raise DocumentIllisible("Classeur Excel (.xls) corrompu, protégé ou illisible.") from exc
+    doc = DocumentLu(format="xls")
+    lignes_texte = []
+    for feuille in classeur.sheets():
+        rangees = []
+        for i in range(feuille.nrows):
+            if i >= MAX_LIGNES_TABLEUR:
+                doc.avertissements.append(f"Feuille « {feuille.name} » tronquée à {MAX_LIGNES_TABLEUR} lignes.")
+                break
+            cellules = []
+            for c in feuille.row(i):
+                try:
+                    if c.ctype == xlrd.XL_CELL_DATE:
+                        valeur = xlrd.xldate.xldate_as_datetime(c.value, classeur.datemode).date().isoformat()
+                    elif c.ctype == xlrd.XL_CELL_NUMBER:
+                        valeur = str(int(c.value)) if float(c.value).is_integer() else str(c.value)
+                    else:
+                        valeur = _texte_cellule(c.value)
+                except Exception:
+                    valeur = str(c.value)
+                cellules.append(valeur)
+            if any(cellules):
+                rangees.append(cellules)
+        if rangees:
+            doc.tableaux.append(rangees)
+            lignes_texte.append(f"## Feuille : {feuille.name}")
+            lignes_texte.extend(" | ".join(r) for r in rangees)
+    classeur.release_resources()
+    doc.texte = "\n".join(lignes_texte)
+    return doc
+
+
+def _lire_doc(contenu: bytes) -> DocumentLu:
+    """Ancien document Word (.doc) : texte extrait par antiword (processus isole, delai borne)."""
+    import shutil
+    import subprocess
+    import tempfile
+
+    exe = shutil.which("antiword")
+    if not exe:
+        raise FormatNonSupporte(
+            "La lecture des anciens .doc n'est pas disponible sur ce serveur (antiword absent). "
+            "Enregistrez le fichier en .docx."
+        )
+    with tempfile.NamedTemporaryFile(suffix=".doc") as f:
+        f.write(contenu)
+        f.flush()
+        try:
+            r = subprocess.run([exe, "-m", "UTF-8.txt", "-w", "0", f.name], capture_output=True, timeout=30)
+        except subprocess.TimeoutExpired as exc:
+            raise DocumentIllisible("Lecture du document .doc abandonnée (trop longue).") from exc
+    if r.returncode != 0:
+        raise DocumentIllisible("Document Word (.doc) illisible, protégé ou corrompu.")
+    return DocumentLu(format="doc", texte=r.stdout.decode("utf-8", errors="replace").strip())
+
+
+def _lire_rtf(contenu: bytes) -> DocumentLu:
+    """Texte enrichi RTF : les codes de mise en forme sont retires (accents et caracteres Unicode conserves)."""
+    from striprtf.striprtf import rtf_to_text
+
+    try:
+        texte = rtf_to_text(contenu.decode("latin-1"), encoding="cp1252", errors="ignore")
+    except Exception as exc:
+        raise DocumentIllisible("Document RTF corrompu ou illisible.") from exc
+    return DocumentLu(format="rtf", texte="\n".join(l.rstrip() for l in texte.splitlines() if l.strip()))
+
+
+_NS_ODF_TEXTE = "{urn:oasis:names:tc:opendocument:xmlns:text:1.0}"
+
+
+def _texte_odf(noeud) -> str:
+    morceaux = [noeud.text or ""]
+    for e in noeud:
+        balise = e.tag.rsplit("}", 1)[-1]
+        if balise == "s":
+            try:
+                morceaux.append(" " * max(1, min(int(e.get(_NS_ODF_TEXTE + "c", "1")), 100)))
+            except ValueError:
+                morceaux.append(" ")
+        elif balise == "tab":
+            morceaux.append("\t")
+        elif balise == "line-break":
+            morceaux.append("\n")
+        else:
+            morceaux.append(_texte_odf(e))
+        morceaux.append(e.tail or "")
+    return "".join(morceaux)
+
+
+def _lire_odt(contenu: bytes) -> DocumentLu:
+    """Document texte OpenDocument (.odt) : paragraphes, titres, listes et tableaux, XML durci."""
+    from defusedxml import ElementTree
+    from defusedxml.common import DefusedXmlException
+
+    try:
+        racine = ElementTree.fromstring(_verifier_zip(contenu).read("content.xml"))
+    except (KeyError, zipfile.BadZipFile) as exc:
+        raise DocumentIllisible("Document ODT corrompu ou incomplet.") from exc
+    except DefusedXmlException as exc:
+        raise DocumentIllisible("Document ODT refusé : entités ou DTD externes interdites.") from exc
+    except ElementTree.ParseError as exc:
+        raise DocumentIllisible("Contenu XML du document ODT invalide.") from exc
+
+    doc = DocumentLu(format="odt")
+    lignes = []
+
+    def paragraphes(noeud):
+        for e in noeud:
+            balise = e.tag.rsplit("}", 1)[-1]
+            if balise in ("p", "h"):
+                t = _texte_odf(e).strip()
+                if t:
+                    lignes.append(t)
+            elif balise == "table":
+                rangees = []
+                for rangee in e.iter():
+                    if rangee.tag.rsplit("}", 1)[-1] == "table-row":
+                        cellules = [_texte_odf(c).strip() for c in rangee if c.tag.rsplit("}", 1)[-1] == "table-cell"]
+                        if any(cellules):
+                            rangees.append(cellules)
+                if rangees:
+                    doc.tableaux.append(rangees)
+                    lignes.extend(" | ".join(r) for r in rangees)
+            elif balise in ("list", "list-item", "section", "text", "body"):
+                paragraphes(e)
+
+    paragraphes(racine)
+    doc.texte = "\n".join(lignes)
+    return doc
+
+
 _LECTEURS = {
     "pdf": _lire_pdf, "image": _lire_image, "docx": _lire_docx, "xlsx": _lire_xlsx,
     "csv": _lire_csv, "ods": _lire_ods, "pptx": _lire_pptx, "xml": _lire_xml, "json": _lire_json, "txt": _lire_txt,
+    "doc": _lire_doc, "xls": _lire_xls, "odt": _lire_odt, "rtf": _lire_rtf,
 }
 
 
 def lire_document(contenu: bytes, nom_fichier: str = "") -> DocumentLu:
     """Point d'entrée : détecte le format par le contenu puis extrait texte et tableaux."""
-    if len(contenu) > TAILLE_MAX_OCTETS:
+    if len(contenu) > TAILLE_MAX_IMAGE_OCTETS:
         raise FichierTropVolumineux(
-            f"Fichier trop volumineux (maximum {TAILLE_MAX_OCTETS // (1024 * 1024)} Mo)."
+            f"Fichier trop volumineux (maximum {TAILLE_MAX_IMAGE_OCTETS // (1024 * 1024)} Mo)."
         )
     format_detecte = detecter_format(contenu, nom_fichier)
+    if format_detecte != "image" and len(contenu) > TAILLE_MAX_OCTETS:
+        raise FichierTropVolumineux(
+            f"Fichier trop volumineux (maximum {TAILLE_MAX_OCTETS // (1024 * 1024)} Mo ; "
+            f"{TAILLE_MAX_IMAGE_OCTETS // (1024 * 1024)} Mo pour les images et scans)."
+        )
     doc = _LECTEURS[format_detecte](contenu)
 
     if len(doc.texte) > MAX_CARACTERES:

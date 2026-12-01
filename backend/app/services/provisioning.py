@@ -1,8 +1,17 @@
+import logging
 import os
+import re
+import secrets
+
 import psycopg2
 from psycopg2 import sql
 
-from app.db import pool_central
+from app.db import (
+    chiffrer_secret_entreprise,
+    identifiants_entreprise,
+    oublier_identifiants_entreprise,
+    pool_central,
+)
 
 DB_HOST = os.getenv("DB_HOST", "localhost")
 DB_PORT = os.getenv("DB_PORT", "5432")
@@ -28,6 +37,7 @@ SCRIPTS_SCHEMA_ENTREPRISE = [
     os.path.join(DOSSIER_TEMPLATE, "019_prospects.sql"),
     os.path.join(DOSSIER_TEMPLATE, "021_room_live.sql"),
     os.path.join(DOSSIER_TEMPLATE, "021_moteur_regles_metier.sql"),
+    os.path.join(DOSSIER_TEMPLATE, "022_parametres_entreprise.sql"),
 ]
 
 # Scripts appliqués APRÈS la création du schéma, dans cet ordre. Ils
@@ -52,19 +62,136 @@ def _connexion_maintenance():
     return conn
 
 
-def creer_base_entreprise(nom_base: str) -> None:
+# nom_base sert d'identifiant SQL (base + role) : alphabet restreint, longueur bornee
+# (PostgreSQL tronque silencieusement les identifiants a 63 caracteres).
+_log = logging.getLogger("erp.provisioning")
+_REGEX_NOM_BASE = re.compile(r"^[a-z0-9_]{1,60}$")
+
+
+def _verifier_nom_base(nom_base: str) -> None:
+    if not isinstance(nom_base, str) or not _REGEX_NOM_BASE.match(nom_base):
+        raise ValueError("nom_base invalide (a-z, 0-9, _ ; 60 caracteres maximum).")
+
+
+def _roles_dedies_actifs() -> bool:
+    """Roles dedies actifs par defaut, SAUF si aucune cle de chiffrement n'est configuree :
+    on ne peut pas stocker leurs mots de passe en toute securite. On retombe alors sur le
+    compte partage (comportement historique) avec un avertissement, plutot que de bloquer
+    l'inscription des nouvelles entreprises."""
+    if os.getenv("TENANT_ROLES", "1") != "1":
+        return False
+    if os.getenv("ERP_KEY_PROVIDER", "env").lower() == "aws-kms":
+        cle_ok = bool(os.getenv("AWS_KMS_KEY_ID"))
+    else:
+        cle_ok = bool(os.getenv("ERP_ENCRYPTION_KEY"))
+    if not cle_ok:
+        _log.warning("ERP_ENCRYPTION_KEY absente : nouvelles entreprises creees SANS role PostgreSQL dedie "
+                     "(isolation applicative uniquement). Definissez la cle pour activer l'isolation renforcee.")
+    return cle_ok
+
+
+def nom_role_entreprise(nom_base: str) -> str:
+    return "r_" + nom_base
+
+
+def preparer_role_entreprise(nom_base: str, entreprise_id: int):
+    """Etape 0 : role PostgreSQL DEDIE a l'entreprise (isolation renforcee).
+
+    - NOSUPERUSER / NOCREATEDB / NOCREATEROLE : le role ne peut rien en dehors de SA base ;
+    - son mot de passe (aleatoire, 256 bits) est stocke CHIFFRE dans la base centrale ;
+    - rejouable : un role deja configure en base centrale est conserve tel quel ;
+    - entreprise historique (base deja existante sans role dedie) : on n'y touche pas
+      (les tables appartiennent deja au compte partage) -> retourne None.
+
+    Retourne le nom du role, ou None si les roles dedies sont desactives (TENANT_ROLES=0)
+    ou si l'entreprise est historique.
+    """
+    if not _roles_dedies_actifs():
+        return None
+    # Idempotent : garantit que les colonnes db_role / db_secret existent, meme sur un
+    # volume PostgreSQL cree avant la migration 017.
+    from app.security.schema_central import assurer_schema_central
+    assurer_schema_central()
+    role = nom_role_entreprise(nom_base)
+    conn = _connexion_maintenance()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT 1 FROM pg_database WHERE datname = %s", (nom_base,))
+            base_existe = cur.fetchone() is not None
+        c = pool_central.getconn()
+        try:
+            with c.cursor() as cc:
+                cc.execute("SELECT db_role, db_secret FROM entreprise WHERE id = %s", (entreprise_id,))
+                ligne = cc.fetchone()
+        finally:
+            pool_central.putconn(c)
+        deja_configure = bool(ligne and ligne[0] and ligne[1])
+        if base_existe and not deja_configure:
+            return None  # entreprise historique (compte partage) : on ne change rien
+        if deja_configure:
+            return ligne[0]
+
+        mot_de_passe = secrets.token_urlsafe(32)
+        with conn.cursor() as cur:
+            cur.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (role,))
+            attributs = sql.SQL(
+                "LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION CONNECTION LIMIT 25 PASSWORD {}"
+            ).format(sql.Literal(mot_de_passe))
+            if cur.fetchone():
+                cur.execute(sql.SQL("ALTER ROLE {} ").format(sql.Identifier(role)) + attributs)
+            else:
+                cur.execute(sql.SQL("CREATE ROLE {} ").format(sql.Identifier(role)) + attributs)
+            # Necessaire sur les PostgreSQL manages (RDS, Cloud SQL...) ou le compte
+            # d'administration n'est pas superuser : CREATE DATABASE ... OWNER exige d'etre
+            # membre du role. Sans effet sur un superuser.
+            cur.execute(sql.SQL("GRANT {} TO CURRENT_USER").format(sql.Identifier(role)))
+            # La base CENTRALE ne doit jamais etre ouverte aux roles des entreprises
+            # (CONNECT est accorde a PUBLIC par defaut). Idempotent.
+            cur.execute(sql.SQL("REVOKE CONNECT ON DATABASE {} FROM PUBLIC").format(
+                sql.Identifier(os.getenv("DB_CENTRAL_NAME", "erp_db"))))
+    finally:
+        conn.close()
+
+    c = pool_central.getconn()
+    try:
+        with c.cursor() as cc:
+            cc.execute(
+                "UPDATE entreprise SET db_role = %s, db_secret = %s WHERE id = %s",
+                (role, chiffrer_secret_entreprise(mot_de_passe), entreprise_id),
+            )
+        c.commit()
+    finally:
+        pool_central.putconn(c)
+    oublier_identifiants_entreprise(nom_base)
+    return role
+
+
+def creer_base_entreprise(nom_base: str, proprietaire: str | None = None) -> None:
     """Étape 1 du provisioning : créer une base de données physiquement
     isolée pour cette entreprise (conforme à l'architecture multi-tenant
-    du cahier des charges)."""
+    du cahier des charges). Avec un propriétaire dédié, la base n'est plus
+    ouverte à PUBLIC : seul son rôle (et l'administration) peut s'y connecter."""
     conn = _connexion_maintenance()
     try:
         with conn.cursor() as cur:
             cur.execute("SELECT 1 FROM pg_database WHERE datname = %s", (nom_base,))
             if cur.fetchone():
                 return  # reprise apres un echec partiel : la base existe deja
-            cur.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(nom_base)))
+            if proprietaire:
+                cur.execute(sql.SQL("CREATE DATABASE {} OWNER {}").format(
+                    sql.Identifier(nom_base), sql.Identifier(proprietaire)))
+                cur.execute(sql.SQL("REVOKE ALL ON DATABASE {} FROM PUBLIC").format(sql.Identifier(nom_base)))
+            else:
+                cur.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(nom_base)))
     finally:
         conn.close()
+
+
+def _connexion_tenant(nom_base: str):
+    """Connexion a la base d'une entreprise avec SES identifiants (role dedie si
+    configure, compte partage pour une entreprise historique)."""
+    utilisateur, mot_de_passe = identifiants_entreprise(nom_base)
+    return psycopg2.connect(host=DB_HOST, port=DB_PORT, user=utilisateur, password=mot_de_passe, dbname=nom_base)
 
 
 def initialiser_schema_entreprise(nom_base: str) -> None:
@@ -72,9 +199,7 @@ def initialiser_schema_entreprise(nom_base: str) -> None:
     (utilisateur, rôle, client, produit, commande, utilisateur_externe...)
     dans cette nouvelle base, à partir des mêmes scripts utilisés en
     développement."""
-    conn = psycopg2.connect(
-        host=DB_HOST, port=DB_PORT, user=DB_USER, password=DB_PASSWORD, dbname=nom_base
-    )
+    conn = _connexion_tenant(nom_base)
     try:
         with conn.cursor() as cur:
             for chemin in SCRIPTS_SCHEMA_ENTREPRISE:
@@ -88,9 +213,7 @@ def initialiser_schema_entreprise(nom_base: str) -> None:
 def creer_administrateur_entreprise(nom_base: str, nom: str, email: str, mot_de_passe_hash: str) -> None:
     """Étape 3 : créer le rôle Admin et le premier compte utilisateur
     (l'administrateur de l'entreprise) dans sa nouvelle base."""
-    conn = psycopg2.connect(
-        host=DB_HOST, port=DB_PORT, user=DB_USER, password=DB_PASSWORD, dbname=nom_base
-    )
+    conn = _connexion_tenant(nom_base)
     try:
         with conn.cursor() as cur:
             cur.execute(
@@ -117,9 +240,7 @@ def appliquer_seed_rbac(nom_base: str) -> None:
     à ce rôle l'intégralité des permissions existantes. Les scripts sont
     idempotents (INSERT ... WHERE NOT EXISTS) : les rejouer ne crée pas
     de doublons."""
-    conn = psycopg2.connect(
-        host=DB_HOST, port=DB_PORT, user=DB_USER, password=DB_PASSWORD, dbname=nom_base
-    )
+    conn = _connexion_tenant(nom_base)
     try:
         with conn.cursor() as cur:
             for chemin in SCRIPTS_SEED_ENTREPRISE:
@@ -191,7 +312,7 @@ def indexer_compte_central(email: str, entreprise_id: int, nom_base: str, type_c
 
 
 def _schema_existe(nom_base: str) -> bool:
-    conn = psycopg2.connect(host=DB_HOST, port=DB_PORT, user=DB_USER, password=DB_PASSWORD, dbname=nom_base)
+    conn = _connexion_tenant(nom_base)
     try:
         with conn.cursor() as cur:
             cur.execute("SELECT to_regclass('public.utilisateur') IS NOT NULL")
@@ -201,7 +322,7 @@ def _schema_existe(nom_base: str) -> bool:
 
 
 def _admin_existe(nom_base: str, email: str) -> bool:
-    conn = psycopg2.connect(host=DB_HOST, port=DB_PORT, user=DB_USER, password=DB_PASSWORD, dbname=nom_base)
+    conn = _connexion_tenant(nom_base)
     try:
         with conn.cursor() as cur:
             cur.execute("SELECT EXISTS (SELECT 1 FROM utilisateur WHERE LOWER(email) = LOWER(%s))", (email,))
@@ -216,7 +337,9 @@ def provisionner_entreprise(nom_base: str, nom_admin: str, email_admin: str, mot
     l'entreprise en erreur plutôt que 'active' à tort."""
     # Chaque etape est rejouable : un echec partiel peut etre repris sans erreur
     # « base deja existante » ni doublon.
-    creer_base_entreprise(nom_base)
+    _verifier_nom_base(nom_base)
+    role = preparer_role_entreprise(nom_base, entreprise_id)
+    creer_base_entreprise(nom_base, proprietaire=role)
     if not _schema_existe(nom_base):
         initialiser_schema_entreprise(nom_base)
     if not _admin_existe(nom_base, email_admin):

@@ -23,7 +23,10 @@ services:
       SMTP_HOST: mailpit
       SMTP_PORT: 1025
       SMTP_FROM: no-reply@erp-plateforme.exemple
-      STREAMLIT_PUBLIC_URL: http://localhost:8501
+      AIRFLOW_API_URL: http://airflow-webserver:8080/api/v1
+      AIRFLOW_API_USER: admin
+      AIRFLOW_API_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD:-admin}
+      STREAMLIT_PUBLIC_URL: https://localhost-0.taild78276.ts.net/analytics
       DASHBOARD_TOKEN_SECRET: ${DASHBOARD_TOKEN_SECRET:?Ajoutez DASHBOARD_TOKEN_SECRET dans .env}
       RECORDINGS_DIR: /app/data/room_recordings
     depends_on:
@@ -33,6 +36,9 @@ services:
       - erp_backups_neon:/app/backups
       - ./backend/app:/app/app
       - ./backend/database:/app/database
+    networks:
+      - default
+      - erp-network
 
   mailpit:
     image: axllent/mailpit:latest
@@ -65,6 +71,12 @@ services:
     command: tunnel --no-autoupdate --protocol http2 --url http://caddy:80
     depends_on:
       - caddy
+
+networks:
+  default:
+  erp-network:
+    external: true
+    name: plateforme-erp-web-avec-data-engineering-et-ia_erp-network
 
 volumes:
   room_recordings_neon:

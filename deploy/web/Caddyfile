@@ -2,5 +2,9 @@
     @backend path /api/* /docs /openapi.json /redoc
     reverse_proxy @backend backend:8000
 
+    redir /analytics /analytics/ 308
+    @analytics path /analytics/*
+    reverse_proxy @analytics erp-analytics-dashboard:8501
+
     reverse_proxy frontend:80
 }

@@ -1,6 +1,9 @@
 import os
+import socket
 import threading
 import time
+
+import psycopg2
 
 from psycopg2 import extensions, pool
 
@@ -16,6 +19,51 @@ POOL_ATTENTE_MAX = float(os.getenv("POOL_ATTENTE_MAX", "5"))
 # Bases serverless (Neon) : le serveur ferme les connexions inactives. Avec
 # DB_POOL_PRE_PING=true, une connexion perimee est remplacee avant usage.
 POOL_PRE_PING = os.getenv("DB_POOL_PRE_PING", "false").lower() == "true"
+
+
+class PoolIPv4(pool.ThreadedConnectionPool):
+    """Pool PostgreSQL privilegiant IPv4 sans figer les IP de Neon."""
+
+    def _connect(self, key=None):
+        kwargs = self._kwargs.copy()
+        host = kwargs.get("host")
+
+        if not host or kwargs.get("hostaddr"):
+            return super()._connect(key)
+
+        try:
+            infos = socket.getaddrinfo(
+                host, kwargs.get("port", 5432),
+                socket.AF_INET, socket.SOCK_STREAM
+            )
+            adresses = list(dict.fromkeys(info[4][0] for info in infos))
+        except socket.gaierror:
+            return super()._connect(key)
+
+        derniere_erreur = None
+
+        for adresse in adresses:
+            try:
+                conn = psycopg2.connect(
+                    *self._args, **kwargs, hostaddr=adresse
+                )
+
+                # Enregistrer la connexion comme le fait le pool psycopg2.
+                if key is None:
+                    self._pool.append(conn)
+                else:
+                    self._used[key] = conn
+                    self._rused[id(conn)] = key
+
+                return conn
+
+            except psycopg2.OperationalError as erreur:
+                derniere_erreur = erreur
+
+        if derniere_erreur:
+            raise derniere_erreur
+
+        return super()._connect(key)
 
 
 class PoolParesseux:
@@ -39,7 +87,7 @@ class PoolParesseux:
         if self._pool is None:
             with self._verrou:
                 if self._pool is None:
-                    self._pool = pool.ThreadedConnectionPool(1, self._maxconn, **self._connexion)
+                    self._pool = PoolIPv4(1, self._maxconn, **self._connexion)
         return self._pool
 
     @staticmethod

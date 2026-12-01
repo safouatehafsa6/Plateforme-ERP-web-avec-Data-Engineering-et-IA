@@ -8,7 +8,9 @@ WORKDIR /app
 
 # Installer les dépendances système et les bibliothèques PostgreSQL
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    gcc libpq5 libpq-dev curl ca-certificates `n    tesseract-ocr tesseract-ocr-fra tesseract-ocr-ara tesseract-ocr-eng antiword `n    && rm -rf /var/lib/apt/lists/*
+    gcc libpq5 libpq-dev curl ca-certificates \
+    tesseract-ocr tesseract-ocr-fra tesseract-ocr-ara tesseract-ocr-eng antiword \
+    && rm -rf /var/lib/apt/lists/*
 
 # Copier les exécutables PostgreSQL 18
 COPY --from=pgclient /usr/lib/postgresql/18/bin/pg_dump /usr/local/bin/pg_dump

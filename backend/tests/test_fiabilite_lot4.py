@@ -19,12 +19,12 @@ from app.services import provisioning
 
 class TestPoolParesseux(unittest.TestCase):
     def test_aucune_connexion_a_la_creation(self):
-        with patch.object(db.pool, "ThreadedConnectionPool") as fabrique:
+        with patch.object(db, "PoolIPv4") as fabrique:
             db.PoolParesseux(5, host="h", dbname="d")
             fabrique.assert_not_called()
 
     def test_pool_cree_une_seule_fois_et_thread_safe(self):
-        with patch.object(db.pool, "ThreadedConnectionPool") as fabrique:
+        with patch.object(db, "PoolIPv4") as fabrique:
             p = db.PoolParesseux(5, host="h", dbname="d")
             fabrique.return_value.getconn.return_value = MagicMock()
             fils = [threading.Thread(target=p.getconn) for _ in range(12)]
@@ -33,7 +33,7 @@ class TestPoolParesseux(unittest.TestCase):
             self.assertEqual(fabrique.call_count, 1)
 
     def test_putconn_annule_une_transaction_ouverte(self):
-        with patch.object(db.pool, "ThreadedConnectionPool") as fabrique:
+        with patch.object(db, "PoolIPv4") as fabrique:
             p = db.PoolParesseux(5, host="h", dbname="d")
             conn = MagicMock(closed=0, status=extensions.STATUS_IN_TRANSACTION)
             p.putconn(conn)
@@ -41,21 +41,21 @@ class TestPoolParesseux(unittest.TestCase):
             fabrique.return_value.putconn.assert_called_once()
 
     def test_putconn_ne_touche_pas_une_connexion_propre(self):
-        with patch.object(db.pool, "ThreadedConnectionPool"):
+        with patch.object(db, "PoolIPv4"):
             p = db.PoolParesseux(5, host="h", dbname="d")
             conn = MagicMock(closed=0, status=extensions.STATUS_READY)
             p.putconn(conn)
             conn.rollback.assert_not_called()
 
     def test_attente_puis_succes_quand_le_pool_est_sature(self):
-        with patch.object(db.pool, "ThreadedConnectionPool") as fabrique:
+        with patch.object(db, "PoolIPv4") as fabrique:
             conn = MagicMock()
             fabrique.return_value.getconn.side_effect = [pgpool.PoolError("pleine"), conn]
             p = db.PoolParesseux(1, attente_max=2, host="h", dbname="d")
             self.assertIs(p.getconn(), conn)
 
     def test_erreur_si_le_pool_reste_sature(self):
-        with patch.object(db.pool, "ThreadedConnectionPool") as fabrique:
+        with patch.object(db, "PoolIPv4") as fabrique:
             fabrique.return_value.getconn.side_effect = pgpool.PoolError("pleine")
             p = db.PoolParesseux(1, attente_max=0.1, host="h", dbname="d")
             with self.assertRaises(pgpool.PoolError):

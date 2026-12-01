@@ -75,7 +75,7 @@ def test_sql_neutralise_un_nom_de_table_hostile():
 def test_pdf_est_un_pdf_valide_avec_les_donnees():
     payload, mime = transferts.encoder(COLS, ROWS, "pdf", "client")
     assert mime == "application/pdf" and payload.startswith(b"%PDF-") and payload.rstrip().endswith(b"%%EOF")
-    import pdfplumber
+    pdfplumber = pytest.importorskip("pdfplumber")
     with pdfplumber.open(io.BytesIO(payload)) as pdf:
         texte = "\n".join(p.extract_text() or "" for p in pdf.pages)
     assert "Export client - 4 ligne(s)" in texte and "Élodie Martin" in texte and "contact@eclair.ma" in texte

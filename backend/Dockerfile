@@ -1,21 +1,30 @@
-FROM python:3.12-slim
+# Etape 1 : récupérer les outils PostgreSQL 18 depuis l'image officielle
+FROM postgres:18-bookworm AS pgclient
+
+# Etape 2 : image Python du backend
+FROM python:3.12-slim-bookworm
 
 WORKDIR /app
 
-# psycopg2-binary compile depuis les sources sur certaines architectures ;
-# libpq-dev + gcc évitent un échec de build silencieux.
-# tesseract-ocr (+ langues fra/ara/eng) : OCR des PDF numérisés et des images (IDP).
+# Installer les dépendances système et les bibliothèques PostgreSQL
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    gcc libpq-dev curl ca-certificates gnupg \
+    gcc libpq5 libpq-dev curl ca-certificates \
     tesseract-ocr tesseract-ocr-fra tesseract-ocr-ara tesseract-ocr-eng \
-    && install -d /usr/share/postgresql-common/pgdg \
-    && curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc | gpg --dearmor -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.gpg \
-    && echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.gpg] http://apt.postgresql.org/pub/repos/apt bookworm-pgdg main" > /etc/apt/sources.list.d/pgdg.list \
-    && apt-get update && apt-get install -y --no-install-recommends postgresql-client-16 \
     && rm -rf /var/lib/apt/lists/*
 
+# Copier les exécutables PostgreSQL 18
+COPY --from=pgclient /usr/lib/postgresql/18/bin/pg_dump /usr/local/bin/pg_dump
+COPY --from=pgclient /usr/lib/postgresql/18/bin/pg_restore /usr/local/bin/pg_restore
+
+# Copier la bibliothèque libpq correspondante
+COPY --from=pgclient /usr/lib/x86_64-linux-gnu/libpq.so.5* /usr/lib/x86_64-linux-gnu/
+
+# Vérifier les versions
+RUN pg_dump --version \
+    && pg_restore --version
+
 COPY requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir --timeout=120 --retries=10 -r requirements.txt
 
 COPY . .
 

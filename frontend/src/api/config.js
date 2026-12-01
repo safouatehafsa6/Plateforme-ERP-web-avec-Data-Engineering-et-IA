@@ -6,7 +6,7 @@
 // "http://localhost:8000" en dur pointait vers le PC Windows, pas vers la VM.
 export const API_BASE_URL =
   import.meta.env.VITE_API_URL ||
-  `${window.location.protocol}//${window.location.hostname}:8000/api`;
+  `${window.location.origin}/api`;
 
 // Identifiant aleatoire de CE navigateur, cree une fois et conserve. Il est
 // envoye a la connexion (en-tete X-Appareil-Id) pour reconnaitre l'appareil ;

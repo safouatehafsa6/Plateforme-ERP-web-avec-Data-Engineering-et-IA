@@ -13,6 +13,9 @@ DB_CENTRAL_NAME = os.getenv("DB_CENTRAL_NAME", "erp_db")
 POOL_CENTRAL_MAX = int(os.getenv("POOL_CENTRAL_MAX", "20"))
 POOL_ENTREPRISE_MAX = int(os.getenv("POOL_ENTREPRISE_MAX", "10"))
 POOL_ATTENTE_MAX = float(os.getenv("POOL_ATTENTE_MAX", "5"))
+# Bases serverless (Neon) : le serveur ferme les connexions inactives. Avec
+# DB_POOL_PRE_PING=true, une connexion perimee est remplacee avant usage.
+POOL_PRE_PING = os.getenv("DB_POOL_PRE_PING", "false").lower() == "true"
 
 
 class PoolParesseux:
@@ -39,16 +42,33 @@ class PoolParesseux:
                     self._pool = pool.ThreadedConnectionPool(1, self._maxconn, **self._connexion)
         return self._pool
 
+    @staticmethod
+    def _vivante(conn):
+        try:
+            with conn.cursor() as cur:
+                cur.execute("SELECT 1")
+            conn.rollback()
+            return True
+        except Exception:
+            return False
+
     def getconn(self):
         p = self._obtenir_pool()
         fin = time.monotonic() + self._attente_max
+        remplacements = 0
         while True:
             try:
-                return p.getconn()
+                conn = p.getconn()
             except pool.PoolError:
                 if time.monotonic() >= fin:
                     raise
                 time.sleep(0.05)
+                continue
+            if POOL_PRE_PING and not self._vivante(conn) and remplacements < 3:
+                remplacements += 1
+                p.putconn(conn, close=True)      # connexion morte : on la ferme, le pool en rouvre une
+                continue
+            return conn
 
     def putconn(self, conn, *args, **kwargs):
         try:

@@ -1,0 +1,71 @@
+# ERP web (backend + frontend) branche sur une base Neon, SANS PostgreSQL local.
+# Sert a valider le profil "demo en ligne" : provisioning multi-entreprises sur Neon.
+# Ne contient pas la plateforme Data Engineering (Airflow, Spark, MinIO) : voir docker-compose.yml.
+#
+# Prerequis : .env (secrets de l'application) et .env.neon (connexion Neon, genere par
+# deploy/neon/make_env_neon.sh). Arreter d'abord le backend/frontend locaux :
+#   docker compose stop backend frontend
+# Lancer :
+#   docker compose -f docker-compose.neon.yml -p erp-neon up -d --build
+# Arreter :
+#   docker compose -f docker-compose.neon.yml -p erp-neon down
+services:
+  backend:
+    build:
+      context: ./backend
+      args:
+        PG_CLIENT_VERSION: "18"        # pg_dump >= version du serveur Neon (PostgreSQL 18)
+    restart: unless-stopped
+    env_file:
+      - .env
+      - .env.neon                      # DB_HOST, DB_USER, DB_PASSWORD, DB_SSLMODE... (prioritaire)
+    environment:
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
+      SMTP_FROM: no-reply@erp-plateforme.exemple
+      STREAMLIT_PUBLIC_URL: http://localhost:8501
+      DASHBOARD_TOKEN_SECRET: ${DASHBOARD_TOKEN_SECRET:?Ajoutez DASHBOARD_TOKEN_SECRET dans .env}
+      RECORDINGS_DIR: /app/data/room_recordings
+    depends_on:
+      - mailpit
+    volumes:
+      - room_recordings_neon:/app/data/room_recordings
+      - erp_backups_neon:/app/backups
+      - ./backend/app:/app/app
+      - ./backend/database:/app/database
+
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8026:8025"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.prod
+    restart: unless-stopped
+    depends_on:
+      - backend
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - frontend
+      - backend
+    ports:
+      - "127.0.0.1:8088:80"
+    volumes:
+      - ./deploy/web/Caddyfile:/etc/caddy/Caddyfile:ro
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --url http://caddy:80
+    depends_on:
+      - caddy
+
+volumes:
+  room_recordings_neon:
+  erp_backups_neon:

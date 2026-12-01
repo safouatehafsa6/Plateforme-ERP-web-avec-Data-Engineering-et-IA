@@ -1,0 +1,6 @@
+:80 {
+    @backend path /api/* /docs /openapi.json /redoc
+    reverse_proxy @backend backend:8000
+
+    reverse_proxy frontend:80
+}
